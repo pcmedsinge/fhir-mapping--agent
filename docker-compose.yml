@@ -1,0 +1,25 @@
+services:
+  api:
+    build: .
+    ports:
+      - "8000:8000"
+    env_file:
+      - .env
+    environment:
+      - HAPI_VALIDATOR_URL=http://hapi-validator:8080
+    depends_on:
+      hapi-validator:
+        condition: service_healthy
+    restart: unless-stopped
+
+  hapi-validator:
+    # Official HAPI FHIR validator wrapper (REST API around the official validator)
+    image: markiantorno/validator-wrapper:latest
+    ports:
+      - "8081:8080"
+    healthcheck:
+      test: ["CMD", "wget", "-q", "--spider", "http://localhost:8080/"]
+      interval: 30s
+      timeout: 5s
+      retries: 5
+      start_period: 30s
