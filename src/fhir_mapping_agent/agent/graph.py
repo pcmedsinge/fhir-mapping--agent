@@ -110,18 +110,16 @@ class StubLLMClient:
 
 
 def _default_llm() -> LLMClient:
-    """Return the production LLM client, or fall back to the stub.
-
-    The real client is constructed lazily so tests don't require an API key.
-    """
+    """Return the production LLM client (with Router), or fall back to the stub."""
     try:
         from fhir_mapping_agent.settings import settings
 
         if not settings.openai_api_key:
             return StubLLMClient()
         from fhir_mapping_agent.agent.llm_openai import OpenAILLMClient
+        from fhir_mapping_agent.agent.router import Router
 
-        return OpenAILLMClient()
+        return OpenAILLMClient(router=Router.from_settings())
     except Exception as e:  # pragma: no cover - defensive
         log.warning("llm_fallback_to_stub", error=str(e))
         return StubLLMClient()
@@ -297,8 +295,24 @@ async def run_mapping(
     fhir_version: str = "4.0.1",
     max_iterations: int = 5,
     llm: LLMClient | None = None,
+    router: Any | None = None,
 ) -> AgentState:
-    """One-shot helper: build the graph, invoke it, return the final state."""
+    """One-shot helper: build the graph, invoke it, return the final state.
+
+    Parameters
+    ----------
+    router:
+        Optional :class:`~fhir_mapping_agent.agent.router.Router` injected for
+        tests. When provided, it overrides the router baked into the LLM client
+        so tests can inspect cost tracking. Ignored when *llm* is a stub.
+    """
+    if llm is None and router is not None:
+        # Wire the provided router into a fresh OpenAI client.
+        try:
+            from fhir_mapping_agent.agent.llm_openai import OpenAILLMClient
+            llm = OpenAILLMClient(router=router)
+        except Exception:  # pragma: no cover
+            pass
     graph = build_graph(llm)
     initial: AgentState = {
         "source_format": source_format,

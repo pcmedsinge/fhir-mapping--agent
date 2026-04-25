@@ -20,6 +20,7 @@ from fhir_mapping_agent.agent.guardrails import (
     scan_for_injection,
     wrap_source_data,
 )
+from fhir_mapping_agent.agent.router import Router
 from fhir_mapping_agent.models import FieldMapping, MappingSpec, SourceFormat, SourceSchema
 from fhir_mapping_agent.observability import generation
 from fhir_mapping_agent.settings import settings
@@ -64,10 +65,13 @@ class OpenAILLMClient:
         model: str = _DEFAULT_MODEL,
         codegen_model: str = _CODEGEN_MODEL,
         client: AsyncOpenAI | None = None,
+        router: Router | None = None,
     ) -> None:
         if client is None and not settings.openai_api_key:
             raise RuntimeError("OPENAI_API_KEY not configured")
         self._client = client or AsyncOpenAI(api_key=settings.openai_api_key)
+        # Router overrides the legacy model params when provided.
+        self._router = router
         self._model = model
         self._codegen_model = codegen_model
 
@@ -96,30 +100,39 @@ class OpenAILLMClient:
         self,
         *,
         name: str,
-        model: str,
+        node: str,
         messages: list[dict[str, str]],
         response_format: dict[str, str] | None = None,
     ) -> Any:
         """Call ``chat.completions.create`` inside a Langfuse generation span.
 
-        Captures input messages, output text, and token usage. No-op spans
-        when Langfuse credentials aren't set.
+        * Resolves model via the router (falls back to legacy _model/_codegen_model).
+        * Checks cost cap *before* the call; records cost *after*.
+        * Captures input messages, output text, and token usage.
         """
+        if self._router is not None:
+            model = self._router.model_for(node)
+            self._router.check_cap()
+        else:
+            model = self._codegen_model if node == "generate_code" else self._model
+
         kwargs: dict[str, Any] = {"model": model, "messages": messages}
         if response_format is not None:
             kwargs["response_format"] = response_format
         with generation(name, model=model, input=messages) as gen:
             resp = await self._client.chat.completions.create(**kwargs)
+            usage = getattr(resp, "usage", None)
+            usage_details: dict[str, int] | None = None
+            if usage is not None:
+                usage_details = {
+                    "input": getattr(usage, "prompt_tokens", 0) or 0,
+                    "output": getattr(usage, "completion_tokens", 0) or 0,
+                    "total": getattr(usage, "total_tokens", 0) or 0,
+                }
+            if self._router is not None:
+                self._router.register_call(model, usage_details)
             if gen is not None:
                 output = resp.choices[0].message.content if resp.choices else None
-                usage = getattr(resp, "usage", None)
-                usage_details: dict[str, int] | None = None
-                if usage is not None:
-                    usage_details = {
-                        "input": getattr(usage, "prompt_tokens", 0) or 0,
-                        "output": getattr(usage, "completion_tokens", 0) or 0,
-                        "total": getattr(usage, "total_tokens", 0) or 0,
-                    }
                 try:
                     gen.update(output=output, usage_details=usage_details)
                 except Exception as exc:  # pragma: no cover - defensive
@@ -148,7 +161,7 @@ class OpenAILLMClient:
         )
         resp = await self._traced_create(
             name="openai.propose_mapping",
-            model=self._model,
+            node="propose_mapping",
             response_format={"type": "json_object"},
             messages=[
                 {"role": "system", "content": _PROPOSE_SYSTEM},
@@ -178,7 +191,7 @@ class OpenAILLMClient:
         )
         resp = await self._traced_create(
             name="openai.generate_code",
-            model=self._codegen_model,
+            node="generate_code",
             messages=[
                 {"role": "system", "content": _GENERATE_SYSTEM},
                 {"role": "user", "content": user},
@@ -214,7 +227,7 @@ class OpenAILLMClient:
         )
         resp = await self._traced_create(
             name="openai.reflect",
-            model=self._model,
+            node="reflect",
             messages=[
                 {"role": "system", "content": _REFLECT_SYSTEM},
                 {"role": "user", "content": user},
