@@ -163,11 +163,20 @@ def _propose_factory(llm: LLMClient):
 def _generate_factory(llm: LLMClient):
     async def generate_code_node(state: AgentState) -> dict[str, Any]:
         with span("generate_code", iteration=state.get("iteration", 0)):
-            code = await llm.generate_code(state)
+            history = list(state.get("history", []))
             mapping = state.get("mapping")
+            try:
+                code = await llm.generate_code(state)
+            except Exception as e:
+                # Includes UnsafeCodeError from the guardrails pre-flight check.
+                # Treat as "no code"; downstream nodes will record a fatal
+                # validation issue and the loop can retry with a new mapping.
+                history.append(f"generate_code: rejected ({type(e).__name__}: {e})")
+                if mapping is not None:
+                    mapping.generated_code = ""
+                return {"mapping": mapping, "history": history, "error": str(e)}
             if mapping is not None:
                 mapping.generated_code = code
-            history = list(state.get("history", []))
             history.append(f"generate_code: {len(code)} chars")
             return {"mapping": mapping, "history": history}
 
