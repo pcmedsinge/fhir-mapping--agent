@@ -1,22 +1,19 @@
-"""Smoke tests for tool stubs (real implementations land in Phase 1.2)."""
+"""Smoke tests for tool stubs (real implementations land in Phase 1.2+).
+
+Sandbox + validator have dedicated suites in `test_sandbox.py` /
+`test_validator.py`; this file covers the remaining stubs.
+"""
 
 import pytest
 
 from fhir_mapping_agent.models import SourceFormat
-from fhir_mapping_agent.tools import sandbox, schema, terminology, validator
+from fhir_mapping_agent.tools import sandbox, schema, terminology
 
 
 def test_schema_introspect_stub() -> None:
     s = schema.introspect(SourceFormat.JSON, '{"a": 1}', name="x")
     assert s.format == SourceFormat.JSON
     assert s.raw_excerpt is not None
-
-
-@pytest.mark.asyncio
-async def test_validator_stub_returns_conformant() -> None:
-    report = await validator.validate({"resourceType": "Patient"}, "http://example.org/p")
-    assert report.is_conformant is True
-    assert report.resource_type == "Patient"
 
 
 @pytest.mark.asyncio

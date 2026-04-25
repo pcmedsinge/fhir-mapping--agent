@@ -50,22 +50,47 @@ class MapRequest(BaseModel):
     max_iterations: int = Field(default=5, ge=1, le=20)
 
 
-class MapResponse(BaseModel):
-    job_id: str
+class MapResult(BaseModel):
     status: str
-    message: str
+    iterations: int
+    is_conformant: bool
+    target_resource_type: str
+    transformed_resource: dict[str, Any] | None = None
+    validation: dict[str, Any] | None = None
+    history: list[str] = Field(default_factory=list)
+    error: str | None = None
 
 
-@app.post("/map", response_model=MapResponse, tags=["mapping"], status_code=202)
-async def submit_mapping(req: MapRequest) -> MapResponse:
-    """Submit a mapping job. Phase 1.2 will dispatch to the LangGraph agent."""
+@app.post("/map", response_model=MapResult, tags=["mapping"])
+async def submit_mapping(req: MapRequest) -> MapResult:
+    """Run the LangGraph mapping agent end-to-end and return the final state."""
     if not req.source_payload.strip():
         raise HTTPException(status_code=400, detail="source_payload is empty")
     log.info("map_submitted", target=req.target_profile, fmt=req.source_format)
-    return MapResponse(
-        job_id="stub-0001",
-        status="accepted",
-        message="Phase 1.1 stub — agent execution lands in Phase 1.2.",
+
+    from fhir_mapping_agent.agent import run_mapping
+
+    # Derive the target resourceType from the canonical profile URL's last segment
+    # in the absence of an explicit field on the request. Best-effort heuristic.
+    target_type = req.target_profile.rsplit("/", 1)[-1].split("-")[-1].title() or "Patient"
+
+    final = await run_mapping(
+        source_format=req.source_format,
+        source_payload=req.source_payload,
+        target_profile=req.target_profile,
+        target_resource_type=target_type,
+        max_iterations=req.max_iterations,
+    )
+    report = final.get("last_validation")
+    return MapResult(
+        status="ok" if (report and report.is_conformant) else "non_conformant",
+        iterations=int(final.get("iteration", 0)),
+        is_conformant=bool(report and report.is_conformant),
+        target_resource_type=target_type,
+        transformed_resource=final.get("transformed_resource"),
+        validation=report.model_dump() if report else None,
+        history=list(final.get("history", [])),
+        error=final.get("error"),
     )
 
 

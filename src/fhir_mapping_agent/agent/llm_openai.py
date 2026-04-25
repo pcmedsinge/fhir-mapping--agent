@@ -1,0 +1,161 @@
+"""OpenAI-backed implementation of the agent's :class:`LLMClient` protocol.
+
+Kept intentionally minimal for Phase 1.2 — uses the Chat Completions JSON
+mode for structured outputs. Phase 1.3 will swap in the model router,
+prompt caching, LangFuse tracing, and per-step model selection.
+"""
+
+from __future__ import annotations
+
+import json
+from typing import Any
+
+import structlog
+from openai import AsyncOpenAI
+
+from fhir_mapping_agent.models import FieldMapping, MappingSpec, SourceFormat, SourceSchema
+from fhir_mapping_agent.settings import settings
+
+log = structlog.get_logger(__name__)
+
+_DEFAULT_MODEL = "gpt-4o-mini"
+_CODEGEN_MODEL = "gpt-4o"
+
+_PROPOSE_SYSTEM = (
+    "You are a senior FHIR integration engineer. Propose a field-by-field mapping "
+    "from the given source schema/sample to the target FHIR resource type. "
+    "Respond ONLY with a JSON object matching this shape: "
+    '{"mappings": [{"source_path": str, "fhir_path": str, '
+    '"transform": str|null, "notes": str|null, "confidence": float}]}.'
+)
+
+_GENERATE_SYSTEM = (
+    "You write Python transforms. Produce ONE function `def transform(payload): ...` "
+    "that consumes the source payload and returns a FHIR resource as a dict. "
+    "Constraints: no imports, no I/O, no exceptions raised by you, no dunder "
+    "attribute access, no eval/exec/open. Only allow-listed builtins. "
+    "Respond ONLY with raw Python source code (no markdown fences)."
+)
+
+_REFLECT_SYSTEM = (
+    "You are reviewing a failed FHIR validation. Given the validator issues and the "
+    "current mapping, output a short (<=120 word) plain-text revision plan describing "
+    "which mappings or transform lines to fix and how."
+)
+
+
+class OpenAILLMClient:
+    """Minimal OpenAI-backed LLM client. Deps: ``openai`` package + ``OPENAI_API_KEY``."""
+
+    def __init__(
+        self,
+        *,
+        model: str = _DEFAULT_MODEL,
+        codegen_model: str = _CODEGEN_MODEL,
+        client: AsyncOpenAI | None = None,
+    ) -> None:
+        if client is None and not settings.openai_api_key:
+            raise RuntimeError("OPENAI_API_KEY not configured")
+        self._client = client or AsyncOpenAI(api_key=settings.openai_api_key)
+        self._model = model
+        self._codegen_model = codegen_model
+
+    # ---- prompt building helpers ----
+
+    @staticmethod
+    def _schema_summary(src: SourceSchema | None) -> str:
+        if src is None:
+            return "(no source schema)"
+        return json.dumps(
+            {
+                "format": src.format.value,
+                "name": src.name,
+                "fields": src.fields,
+                "excerpt": (src.raw_excerpt or "")[:1000],
+            }
+        )
+
+    @staticmethod
+    def _mapping_summary(mapping: MappingSpec | None) -> str:
+        if mapping is None:
+            return "(no mapping yet)"
+        return mapping.model_dump_json(exclude_none=True)
+
+    # ---- LLMClient methods ----
+
+    async def propose_mapping(self, state: dict[str, Any]) -> MappingSpec:
+        target = state.get("target_resource_type", "Patient")
+        profile = state.get("target_profile", "")
+        src = state.get("source_schema")
+        user = (
+            f"Target resource: {target}\nTarget profile: {profile}\n"
+            f"Source schema/sample:\n{self._schema_summary(src)}"
+        )
+        resp = await self._client.chat.completions.create(
+            model=self._model,
+            response_format={"type": "json_object"},
+            messages=[
+                {"role": "system", "content": _PROPOSE_SYSTEM},
+                {"role": "user", "content": user},
+            ],
+        )
+        raw = resp.choices[0].message.content or "{}"
+        data = json.loads(raw)
+        mappings = [FieldMapping.model_validate(m) for m in data.get("mappings", [])]
+        return MappingSpec(
+            source_schema_name=(src.name if isinstance(src, SourceSchema) else "src"),
+            target_profile=profile,
+            target_resource_type=target,
+            fhir_version=state.get("fhir_version", "4.0.1"),
+            mappings=mappings,
+            iteration=state.get("iteration", 0),
+        )
+
+    async def generate_code(self, state: dict[str, Any]) -> str:
+        mapping = state.get("mapping")
+        src = state.get("source_schema")
+        user = (
+            f"Source schema:\n{self._schema_summary(src)}\n\n"
+            f"Mapping spec:\n{self._mapping_summary(mapping)}\n\n"
+            "Emit Python source for `def transform(payload): ...` that returns the FHIR resource."
+        )
+        resp = await self._client.chat.completions.create(
+            model=self._codegen_model,
+            messages=[
+                {"role": "system", "content": _GENERATE_SYSTEM},
+                {"role": "user", "content": user},
+            ],
+        )
+        code = (resp.choices[0].message.content or "").strip()
+        # Strip accidental markdown fences if the model emits them.
+        if code.startswith("```"):
+            code = code.split("\n", 1)[1] if "\n" in code else ""
+            if code.endswith("```"):
+                code = code.rsplit("```", 1)[0]
+        return code.strip() + "\n"
+
+    async def reflect(self, state: dict[str, Any]) -> str:
+        report = state.get("last_validation")
+        mapping = state.get("mapping")
+        issues_json = (
+            json.dumps([i.model_dump() for i in report.issues[:20]])
+            if report is not None
+            else "[]"
+        )
+        user = (
+            f"Validator issues: {issues_json}\n\n"
+            f"Current mapping:\n{self._mapping_summary(mapping)}"
+        )
+        resp = await self._client.chat.completions.create(
+            model=self._model,
+            messages=[
+                {"role": "system", "content": _REFLECT_SYSTEM},
+                {"role": "user", "content": user},
+            ],
+        )
+        return (resp.choices[0].message.content or "").strip()
+
+
+# Silence unused-import warnings from static checkers when SourceFormat is referenced
+# only via type hints elsewhere in the package.
+__all__ = ["OpenAILLMClient", "SourceFormat"]

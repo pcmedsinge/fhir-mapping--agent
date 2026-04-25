@@ -35,7 +35,15 @@ def test_map_accepts_valid_request() -> None:
             "source_format": "json",
             "source_payload": '{"first": "Jane"}',
             "target_profile": "http://hl7.org/fhir/us/core/StructureDefinition/us-core-patient",
+            "max_iterations": 1,
         },
     )
-    assert resp.status_code == 202
-    assert resp.json()["status"] == "accepted"
+    assert resp.status_code == 200
+    body = resp.json()
+    # HAPI validator unreachable in unit tests -> non_conformant + fatal issue,
+    # but the agent loop must still complete and return a transformed resource.
+    assert body["target_resource_type"] == "Patient"
+    assert body["transformed_resource"] is not None
+    assert body["transformed_resource"]["resourceType"] == "Patient"
+    assert body["iterations"] >= 1
+    assert any("analyze" in line for line in body["history"])
