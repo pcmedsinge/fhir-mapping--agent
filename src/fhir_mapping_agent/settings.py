@@ -17,9 +17,9 @@ class Settings(BaseSettings):
 
     # Model router — which model to use per agent node.
     # Defaults to gpt-4o-mini (propose/reflect) and gpt-4o (codegen).
-    model_propose: str | None = None   # default: gpt-4o-mini
-    model_codegen: str | None = None   # default: gpt-4o
-    model_reflect: str | None = None   # default: gpt-4o-mini
+    model_propose: str | None = None  # default: gpt-4o-mini
+    model_codegen: str | None = None  # default: gpt-4o
+    model_reflect: str | None = None  # default: gpt-4o-mini
     # Hard per-run cost cap in USD. None = uncapped.
     cost_cap_usd_per_run: float | None = None
 

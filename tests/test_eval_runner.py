@@ -68,7 +68,9 @@ def _gold_standard_invalid_report() -> ValidationReport:
 
 
 def _patch_validate(monkeypatch: pytest.MonkeyPatch, report: ValidationReport) -> None:
-    async def fake_validate(resource: dict[str, Any], profile: str, **kwargs: Any) -> ValidationReport:
+    async def fake_validate(
+        resource: dict[str, Any], profile: str, **kwargs: Any
+    ) -> ValidationReport:
         return report
 
     monkeypatch.setattr(runner_module, "validate_resource", fake_validate)
@@ -116,9 +118,7 @@ async def test_preflight_aborts_on_invalid_gold_standard(
 
 async def test_skip_fixture_validation_bypasses_gate(monkeypatch: pytest.MonkeyPatch) -> None:
     _patch_validate(monkeypatch, _validator_unavailable_report())
-    _patch_run_mapping(
-        monkeypatch, transformed={"resourceType": "Patient"}, is_conformant=True
-    )
+    _patch_run_mapping(monkeypatch, transformed={"resourceType": "Patient"}, is_conformant=True)
     summary = await run_eval(
         REPO_FIXTURES,
         skip_fixture_validation=True,
@@ -150,9 +150,7 @@ async def test_run_eval_happy_path_meets_threshold(monkeypatch: pytest.MonkeyPat
 
 async def test_run_eval_below_threshold_returns_unmet(monkeypatch: pytest.MonkeyPatch) -> None:
     _patch_validate(monkeypatch, _conformant_report())
-    _patch_run_mapping(
-        monkeypatch, transformed={"resourceType": "Patient"}, is_conformant=False
-    )
+    _patch_run_mapping(monkeypatch, transformed={"resourceType": "Patient"}, is_conformant=False)
     summary = await run_eval(
         REPO_FIXTURES,
         threshold=0.85,
@@ -186,9 +184,7 @@ async def test_agent_crash_captured_as_error_not_aborted(
 
 async def test_no_llm_judge_skips_judge_calls(monkeypatch: pytest.MonkeyPatch) -> None:
     _patch_validate(monkeypatch, _conformant_report())
-    _patch_run_mapping(
-        monkeypatch, transformed={"resourceType": "Patient"}, is_conformant=True
-    )
+    _patch_run_mapping(monkeypatch, transformed={"resourceType": "Patient"}, is_conformant=True)
     summary = await run_eval(
         REPO_FIXTURES,
         use_llm_judge=False,
@@ -201,13 +197,9 @@ async def test_no_llm_judge_skips_judge_calls(monkeypatch: pytest.MonkeyPatch) -
 # ---------- main() exit codes ----------
 
 
-def test_main_exits_zero_on_pass(
-    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
-) -> None:
+def test_main_exits_zero_on_pass(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
     _patch_validate(monkeypatch, _conformant_report())
-    _patch_run_mapping(
-        monkeypatch, transformed={"resourceType": "Patient"}, is_conformant=True
-    )
+    _patch_run_mapping(monkeypatch, transformed={"resourceType": "Patient"}, is_conformant=True)
     # Force-disable LLM judge to avoid OpenAI client construction
     output = tmp_path / "out.json"
     code = main(
@@ -231,9 +223,7 @@ def test_main_exits_one_on_threshold_not_met(
     monkeypatch: pytest.MonkeyPatch, tmp_path: Path
 ) -> None:
     _patch_validate(monkeypatch, _conformant_report())
-    _patch_run_mapping(
-        monkeypatch, transformed={"resourceType": "Patient"}, is_conformant=False
-    )
+    _patch_run_mapping(monkeypatch, transformed={"resourceType": "Patient"}, is_conformant=False)
     output = tmp_path / "out.json"
     code = main(
         [
@@ -249,9 +239,7 @@ def test_main_exits_one_on_threshold_not_met(
     assert code == EXIT_THRESHOLD_NOT_MET
 
 
-def test_main_exits_two_on_preflight_error(
-    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
-) -> None:
+def test_main_exits_two_on_preflight_error(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
     _patch_validate(monkeypatch, _validator_unavailable_report())
     output = tmp_path / "out.json"
     code = main(

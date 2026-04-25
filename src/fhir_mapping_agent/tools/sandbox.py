@@ -35,20 +35,62 @@ from typing import Any, Final
 _ALLOWED_BUILTINS: Final[frozenset[str]] = frozenset(
     {
         # type constructors / coercions
-        "bool", "int", "float", "str", "bytes", "list", "tuple", "dict", "set",
-        "frozenset", "len", "range", "enumerate", "zip", "map", "filter",
-        "sorted", "reversed", "sum", "min", "max", "abs", "round", "any", "all",
-        "isinstance", "print",
+        "bool",
+        "int",
+        "float",
+        "str",
+        "bytes",
+        "list",
+        "tuple",
+        "dict",
+        "set",
+        "frozenset",
+        "len",
+        "range",
+        "enumerate",
+        "zip",
+        "map",
+        "filter",
+        "sorted",
+        "reversed",
+        "sum",
+        "min",
+        "max",
+        "abs",
+        "round",
+        "any",
+        "all",
+        "isinstance",
+        "print",
     }
 )
 
 # Builtins/names explicitly forbidden even if they slip past whitelist logic.
 _DENIED_NAMES: Final[frozenset[str]] = frozenset(
     {
-        "__import__", "eval", "exec", "compile", "open", "input",
-        "globals", "locals", "vars", "getattr", "setattr", "delattr",
-        "hasattr", "breakpoint", "help", "exit", "quit",
-        "memoryview", "object", "type", "super", "classmethod", "staticmethod",
+        "__import__",
+        "eval",
+        "exec",
+        "compile",
+        "open",
+        "input",
+        "globals",
+        "locals",
+        "vars",
+        "getattr",
+        "setattr",
+        "delattr",
+        "hasattr",
+        "breakpoint",
+        "help",
+        "exit",
+        "quit",
+        "memoryview",
+        "object",
+        "type",
+        "super",
+        "classmethod",
+        "staticmethod",
     }
 )
 
@@ -98,8 +140,7 @@ def _validate_ast(code: str) -> ast.Module:
     non_fn = [n for n in tree.body if not isinstance(n, ast.FunctionDef)]
     if non_fn:
         raise SandboxError(
-            "only top-level `def` statements are allowed; "
-            f"found {type(non_fn[0]).__name__}"
+            f"only top-level `def` statements are allowed; found {type(non_fn[0]).__name__}"
         )
     if "transform" not in fn_names:
         raise SandboxError("generated code must define `def transform(payload): ...`")
@@ -210,9 +251,7 @@ async def execute(code: str, payload: Any) -> dict[str, Any]:
     except TimeoutError as e:
         proc.kill()
         await proc.wait()
-        raise SandboxError(
-            f"sandbox execution exceeded {_WALLCLOCK_SECONDS}s wall clock"
-        ) from e
+        raise SandboxError(f"sandbox execution exceeded {_WALLCLOCK_SECONDS}s wall clock") from e
 
     if proc.returncode != 0:
         raise SandboxError(

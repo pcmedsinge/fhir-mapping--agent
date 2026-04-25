@@ -47,9 +47,7 @@ def _write_fixture(
         meta.update(meta_overrides)
 
     (fixture_dir / "meta.yaml").write_text(yaml.safe_dump(meta), encoding="utf-8")
-    (fixture_dir / "source.json").write_text(
-        json.dumps(source or {"foo": "bar"}), encoding="utf-8"
-    )
+    (fixture_dir / "source.json").write_text(json.dumps(source or {"foo": "bar"}), encoding="utf-8")
     (fixture_dir / "expected.json").write_text(
         json.dumps(expected or {"resourceType": "Patient"}), encoding="utf-8"
     )

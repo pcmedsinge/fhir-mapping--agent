@@ -48,8 +48,12 @@ def test_eval_summary_from_results_aggregates_correctly() -> None:
         _result("a", field_overlap=1.0, semantic_judge=0.9, latency_seconds=2.0, total_tokens=100),
         _result("b", field_overlap=0.5, semantic_judge=0.7, latency_seconds=4.0, total_tokens=200),
         _result(
-            "c", passed_conf=False, field_overlap=0.0, semantic_judge=0.2,
-            latency_seconds=6.0, total_tokens=300,
+            "c",
+            passed_conf=False,
+            field_overlap=0.0,
+            semantic_judge=0.2,
+            latency_seconds=6.0,
+            total_tokens=300,
         ),
     ]
     summary = EvalSummary.from_results(results, threshold=0.8)

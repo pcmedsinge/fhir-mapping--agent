@@ -35,8 +35,7 @@ _PROPOSE_SYSTEM = (
     "from the given source schema/sample to the target FHIR resource type. "
     "Respond ONLY with a JSON object matching this shape: "
     '{"mappings": [{"source_path": str, "fhir_path": str, '
-    '"transform": str|null, "notes": str|null, "confidence": float}]}.\n\n'
-    + GUARDRAIL_INSTRUCTION
+    '"transform": str|null, "notes": str|null, "confidence": float}]}.\n\n' + GUARDRAIL_INSTRUCTION
 )
 
 _GENERATE_SYSTEM = (
@@ -44,15 +43,13 @@ _GENERATE_SYSTEM = (
     "that consumes the source payload and returns a FHIR resource as a dict. "
     "Constraints: no imports, no I/O, no exceptions raised by you, no dunder "
     "attribute access, no eval/exec/open. Only allow-listed builtins. "
-    "Respond ONLY with raw Python source code (no markdown fences).\n\n"
-    + GUARDRAIL_INSTRUCTION
+    "Respond ONLY with raw Python source code (no markdown fences).\n\n" + GUARDRAIL_INSTRUCTION
 )
 
 _REFLECT_SYSTEM = (
     "You are reviewing a failed FHIR validation. Given the validator issues and the "
     "current mapping, output a short (<=120 word) plain-text revision plan describing "
-    "which mappings or transform lines to fix and how.\n\n"
-    + GUARDRAIL_INSTRUCTION
+    "which mappings or transform lines to fix and how.\n\n" + GUARDRAIL_INSTRUCTION
 )
 
 
@@ -217,13 +214,10 @@ class OpenAILLMClient:
         report = state.get("last_validation")
         mapping = state.get("mapping")
         issues_json = (
-            json.dumps([i.model_dump() for i in report.issues[:20]])
-            if report is not None
-            else "[]"
+            json.dumps([i.model_dump() for i in report.issues[:20]]) if report is not None else "[]"
         )
         user = (
-            f"Validator issues: {issues_json}\n\n"
-            f"Current mapping:\n{self._mapping_summary(mapping)}"
+            f"Validator issues: {issues_json}\n\nCurrent mapping:\n{self._mapping_summary(mapping)}"
         )
         resp = await self._traced_create(
             name="openai.reflect",

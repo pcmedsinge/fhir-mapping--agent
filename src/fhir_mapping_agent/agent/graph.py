@@ -82,9 +82,7 @@ class StubLLMClient:
 
     async def propose_mapping(self, state: AgentState) -> MappingSpec:
         target_type = state.get("target_resource_type", "Patient")
-        src = state.get("source_schema") or SourceSchema(
-            format=SourceFormat.JSON, name="src"
-        )
+        src = state.get("source_schema") or SourceSchema(format=SourceFormat.JSON, name="src")
         return MappingSpec(
             source_schema_name=src.name,
             target_profile=state.get("target_profile", ""),
@@ -314,6 +312,7 @@ async def run_mapping(
         # Wire the provided router into a fresh OpenAI client.
         try:
             from fhir_mapping_agent.agent.llm_openai import OpenAILLMClient
+
             llm = OpenAILLMClient(router=router)
         except Exception:  # pragma: no cover
             pass
@@ -335,8 +334,6 @@ async def run_mapping(
         fhir_version=fhir_version,
         max_iterations=max_iterations,
     ):
-        final = await graph.ainvoke(
-            initial, {"recursion_limit": max(50, max_iterations * 10)}
-        )
+        final = await graph.ainvoke(initial, {"recursion_limit": max(50, max_iterations * 10)})
     _obs_flush()
     return final  # type: ignore[return-value]

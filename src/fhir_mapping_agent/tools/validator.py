@@ -36,7 +36,9 @@ _SEVERITY_MAP = {
 }
 
 
-def _build_request_body(resource: dict[str, Any], profile: str, fhir_version: str) -> dict[str, Any]:
+def _build_request_body(
+    resource: dict[str, Any], profile: str, fhir_version: str
+) -> dict[str, Any]:
     return {
         "cliContext": {
             "sv": fhir_version,
@@ -168,8 +170,6 @@ async def validate(
     elif isinstance(data, dict) and data.get("resourceType") == "OperationOutcome":
         op = data
     else:
-        return _fatal_report(
-            profile, resource_type, "unrecognized validator response shape"
-        )
+        return _fatal_report(profile, resource_type, "unrecognized validator response shape")
 
     return _parse_operation_outcome(op, profile, resource_type)
