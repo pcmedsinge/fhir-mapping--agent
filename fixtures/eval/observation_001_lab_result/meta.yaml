@@ -3,7 +3,7 @@ description: Lab result (Hemoglobin A1c) mapped to US Core Observation Lab profi
 target_profile: http://hl7.org/fhir/us/core/StructureDefinition/us-core-observation-lab
 target_resource_type: Observation
 fhir_version: 4.0.1
-source_format: csv_row_as_json
+source_format: csv
 
 difficulty: medium
 tags:

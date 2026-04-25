@@ -3,7 +3,7 @@ description: Patient with one source column (PT_PREF_CONTACT_TIME) that has no U
 target_profile: http://hl7.org/fhir/us/core/StructureDefinition/us-core-patient
 target_resource_type: Patient
 fhir_version: 4.0.1
-source_format: csv_row_as_json
+source_format: csv
 
 difficulty: medium
 tags:

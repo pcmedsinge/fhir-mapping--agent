@@ -36,7 +36,7 @@ def _write_fixture(
         "target_profile": "http://hl7.org/fhir/us/core/StructureDefinition/us-core-patient",
         "target_resource_type": "Patient",
         "fhir_version": "4.0.1",
-        "source_format": "csv_row_as_json",
+        "source_format": "csv",
         "difficulty": "easy",
         "tags": ["test"],
         "expected_outcome": "pass",
@@ -127,7 +127,7 @@ def test_fixture_meta_defaults() -> None:
         description="y",
         target_profile="http://example.org/p",
         target_resource_type="Patient",
-        source_format="csv_row_as_json",
+        source_format="csv",
     )
     assert meta.difficulty == "medium"
     assert meta.expected_outcome == "pass"

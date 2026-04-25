@@ -18,7 +18,8 @@ from typing import Literal
 import yaml
 from pydantic import BaseModel, Field
 
-SourceFormat = Literal["csv_row_as_json", "hl7v2", "proprietary_json"]
+from fhir_mapping_agent.models.schema import SourceFormat
+
 Difficulty = Literal["easy", "medium", "hard"]
 ExpectedOutcome = Literal["pass", "pass-with-warnings", "requires-extension", "should-fail"]
 

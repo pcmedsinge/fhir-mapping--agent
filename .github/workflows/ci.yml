@@ -2,9 +2,9 @@ name: CI
 
 on:
   push:
-    branches: [main]
+    branches: [main, master]
   pull_request:
-    branches: [main]
+    branches: [main, master]
 
 jobs:
   test:
@@ -36,6 +36,61 @@ jobs:
 
       - name: Unit tests
         run: uv run pytest -m "not integration and not eval" --cov=src --cov-report=term-missing
+
+  eval:
+    # Offline eval harness — runs the gold-set fixtures with deterministic
+    # stubs (no LLM key, no HAPI, no Langfuse required).
+    # Exit codes: 0 = pass, 1 = threshold not met (warning only), 2 = fatal.
+    runs-on: ubuntu-latest
+    needs: test
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install uv
+        uses: astral-sh/setup-uv@v3
+        with:
+          version: "0.11.7"
+          enable-cache: true
+
+      - name: Set up Python
+        run: uv python install 3.12
+
+      - name: Install dependencies
+        run: uv sync --extra dev
+
+      - name: Run eval harness (offline mode)
+        # --no-llm-judge     : skip GPT-4o judge (no OPENAI_API_KEY in CI)
+        # --skip-fixture-validation : skip HAPI pre-flight (no Docker in CI)
+        # --threshold 0.0    : never hard-fail on score; CI gate is exit code 2 only
+        # --output           : save report for upload
+        run: |
+          mkdir -p eval-reports
+          uv run python -m fhir_mapping_agent.eval.runner \
+            --fixtures-dir fixtures/eval \
+            --no-llm-judge \
+            --skip-fixture-validation \
+            --threshold 0.0 \
+            --output eval-reports/ci-eval.json
+          EXIT=$?
+          if [ $EXIT -eq 2 ]; then
+            echo "::error::Eval pre-flight failed (exit 2) — check HAPI or fixture JSON."
+            exit 2
+          fi
+          # Exit 1 = threshold not met; treat as warning in CI, not a build failure.
+          exit 0
+        env:
+          # Ensure no accidental real API calls
+          OPENAI_API_KEY: ""
+          LANGFUSE_PUBLIC_KEY: ""
+          LANGFUSE_SECRET_KEY: ""
+
+      - name: Upload eval report
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: eval-report
+          path: eval-reports/ci-eval.json
+          retention-days: 30
 
   docker-build:
     runs-on: ubuntu-latest

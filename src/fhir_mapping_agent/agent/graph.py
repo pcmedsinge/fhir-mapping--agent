@@ -131,7 +131,11 @@ def _default_llm() -> LLMClient:
 async def analyze_node(state: AgentState) -> dict[str, Any]:
     """Infer / refine the source schema from the raw payload."""
     with span("analyze", iteration=state.get("iteration", 0)):
-        fmt = state.get("source_format", SourceFormat.JSON)
+        # LangGraph serialises state as plain dicts between nodes; the
+        # source_format value may arrive as a string (e.g. "csv") rather
+        # than the SourceFormat enum. Coerce explicitly to be safe.
+        raw_fmt = state.get("source_format", SourceFormat.JSON)
+        fmt = SourceFormat(raw_fmt) if isinstance(raw_fmt, str) else raw_fmt
         payload = state.get("source_payload")
         raw = payload if isinstance(payload, str) else str(payload)
         src_schema = schema.introspect(fmt, raw, name=f"{fmt.value}_input")

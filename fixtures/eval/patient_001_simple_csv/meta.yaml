@@ -3,7 +3,7 @@ description: Basic Patient with name, gender, DOB, MRN, phone, email from a flat
 target_profile: http://hl7.org/fhir/us/core/StructureDefinition/us-core-patient
 target_resource_type: Patient
 fhir_version: 4.0.1
-source_format: csv_row_as_json
+source_format: csv
 
 difficulty: easy
 tags:
