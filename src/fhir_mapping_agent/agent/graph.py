@@ -27,6 +27,8 @@ from fhir_mapping_agent.models import (
     ValidationReport,
     ValidationSeverity,
 )
+from fhir_mapping_agent.observability import flush as _obs_flush
+from fhir_mapping_agent.observability import span, trace
 from fhir_mapping_agent.tools import sandbox, schema, validator
 
 log = structlog.get_logger(__name__)
@@ -130,105 +132,115 @@ def _default_llm() -> LLMClient:
 
 async def analyze_node(state: AgentState) -> dict[str, Any]:
     """Infer / refine the source schema from the raw payload."""
-    fmt = state.get("source_format", SourceFormat.JSON)
-    payload = state.get("source_payload")
-    raw = payload if isinstance(payload, str) else str(payload)
-    src_schema = schema.introspect(fmt, raw, name=f"{fmt.value}_input")
-    history = list(state.get("history", []))
-    history.append(f"analyze: format={fmt.value} fields={len(src_schema.fields)}")
-    return {
-        "source_schema": src_schema,
-        "iteration": state.get("iteration", 0),
-        "history": history,
-        "max_iterations": state.get("max_iterations", 5),
-        "done": False,
-    }
+    with span("analyze", iteration=state.get("iteration", 0)):
+        fmt = state.get("source_format", SourceFormat.JSON)
+        payload = state.get("source_payload")
+        raw = payload if isinstance(payload, str) else str(payload)
+        src_schema = schema.introspect(fmt, raw, name=f"{fmt.value}_input")
+        history = list(state.get("history", []))
+        history.append(f"analyze: format={fmt.value} fields={len(src_schema.fields)}")
+        return {
+            "source_schema": src_schema,
+            "iteration": state.get("iteration", 0),
+            "history": history,
+            "max_iterations": state.get("max_iterations", 5),
+            "done": False,
+        }
 
 
 def _propose_factory(llm: LLMClient):
     async def propose_mapping_node(state: AgentState) -> dict[str, Any]:
-        spec = await llm.propose_mapping(state)
-        spec.iteration = state.get("iteration", 0)
-        history = list(state.get("history", []))
-        history.append(f"propose_mapping: {len(spec.mappings)} field(s)")
-        return {"mapping": spec, "history": history}
+        with span("propose_mapping", iteration=state.get("iteration", 0)):
+            spec = await llm.propose_mapping(state)
+            spec.iteration = state.get("iteration", 0)
+            history = list(state.get("history", []))
+            history.append(f"propose_mapping: {len(spec.mappings)} field(s)")
+            return {"mapping": spec, "history": history}
 
     return propose_mapping_node
 
 
 def _generate_factory(llm: LLMClient):
     async def generate_code_node(state: AgentState) -> dict[str, Any]:
-        code = await llm.generate_code(state)
-        mapping = state.get("mapping")
-        if mapping is not None:
-            mapping.generated_code = code
-        history = list(state.get("history", []))
-        history.append(f"generate_code: {len(code)} chars")
-        return {"mapping": mapping, "history": history}
+        with span("generate_code", iteration=state.get("iteration", 0)):
+            code = await llm.generate_code(state)
+            mapping = state.get("mapping")
+            if mapping is not None:
+                mapping.generated_code = code
+            history = list(state.get("history", []))
+            history.append(f"generate_code: {len(code)} chars")
+            return {"mapping": mapping, "history": history}
 
     return generate_code_node
 
 
 async def run_sandbox_node(state: AgentState) -> dict[str, Any]:
-    mapping = state.get("mapping")
-    history = list(state.get("history", []))
-    if mapping is None or not mapping.generated_code:
-        history.append("run_sandbox: skipped (no code)")
-        return {"transformed_resource": None, "error": "no generated code", "history": history}
-    try:
-        result = await sandbox.execute(mapping.generated_code, state.get("source_payload"))
-        history.append(f"run_sandbox: ok resourceType={result.get('resourceType')}")
-        return {"transformed_resource": result, "error": None, "history": history}
-    except sandbox.SandboxError as e:
-        history.append(f"run_sandbox: error {e}")
-        return {"transformed_resource": None, "error": str(e), "history": history}
+    with span("run_sandbox", iteration=state.get("iteration", 0)):
+        mapping = state.get("mapping")
+        history = list(state.get("history", []))
+        if mapping is None or not mapping.generated_code:
+            history.append("run_sandbox: skipped (no code)")
+            return {
+                "transformed_resource": None,
+                "error": "no generated code",
+                "history": history,
+            }
+        try:
+            result = await sandbox.execute(mapping.generated_code, state.get("source_payload"))
+            history.append(f"run_sandbox: ok resourceType={result.get('resourceType')}")
+            return {"transformed_resource": result, "error": None, "history": history}
+        except sandbox.SandboxError as e:
+            history.append(f"run_sandbox: error {e}")
+            return {"transformed_resource": None, "error": str(e), "history": history}
 
 
 async def validate_node(state: AgentState) -> dict[str, Any]:
-    history = list(state.get("history", []))
-    resource = state.get("transformed_resource")
-    profile = state.get("target_profile", "")
-    if resource is None:
-        report = ValidationReport(
-            profile=profile,
-            resource_type=state.get("target_resource_type", "Unknown"),
-            is_conformant=False,
-            issues=[
-                ValidationIssue(
-                    severity=ValidationSeverity.FATAL,
-                    code="sandbox-failed",
-                    location=None,
-                    message=state.get("error") or "no transformed resource",
-                )
-            ],
+    with span("validate", iteration=state.get("iteration", 0)):
+        history = list(state.get("history", []))
+        resource = state.get("transformed_resource")
+        profile = state.get("target_profile", "")
+        if resource is None:
+            report = ValidationReport(
+                profile=profile,
+                resource_type=state.get("target_resource_type", "Unknown"),
+                is_conformant=False,
+                issues=[
+                    ValidationIssue(
+                        severity=ValidationSeverity.FATAL,
+                        code="sandbox-failed",
+                        location=None,
+                        message=state.get("error") or "no transformed resource",
+                    )
+                ],
+            )
+        else:
+            report = await validator.validate(
+                resource,
+                profile,
+                fhir_version=state.get("fhir_version", "4.0.1"),
+            )
+        history.append(
+            f"validate: conformant={report.is_conformant} "
+            f"errors={report.error_count} warnings={report.warning_count}"
         )
-    else:
-        report = await validator.validate(
-            resource,
-            profile,
-            fhir_version=state.get("fhir_version", "4.0.1"),
-        )
-    history.append(
-        f"validate: conformant={report.is_conformant} "
-        f"errors={report.error_count} warnings={report.warning_count}"
-    )
-    return {"last_validation": report, "history": history}
+        return {"last_validation": report, "history": history}
 
 
 def _reflect_factory(llm: LLMClient):
     async def reflect_node(state: AgentState) -> dict[str, Any]:
-        report = state.get("last_validation")
-        iteration = state.get("iteration", 0) + 1
-        max_iter = state.get("max_iterations", 5)
-        history = list(state.get("history", []))
-        done = bool(report and report.is_conformant) or iteration >= max_iter
-        if not done:
-            note = await llm.reflect(state)
-            history.append(f"reflect[{iteration}]: {note}")
-        else:
-            reason = "conformant" if report and report.is_conformant else "max_iterations"
-            history.append(f"reflect[{iteration}]: stop ({reason})")
-        return {"iteration": iteration, "done": done, "history": history}
+        with span("reflect", iteration=state.get("iteration", 0)):
+            report = state.get("last_validation")
+            iteration = state.get("iteration", 0) + 1
+            max_iter = state.get("max_iterations", 5)
+            history = list(state.get("history", []))
+            done = bool(report and report.is_conformant) or iteration >= max_iter
+            if not done:
+                note = await llm.reflect(state)
+                history.append(f"reflect[{iteration}]: {note}")
+            else:
+                reason = "conformant" if report and report.is_conformant else "max_iterations"
+                history.append(f"reflect[{iteration}]: stop ({reason})")
+            return {"iteration": iteration, "done": done, "history": history}
 
     return reflect_node
 
@@ -289,7 +301,15 @@ async def run_mapping(
         "iteration": 0,
         "history": [],
     }
-    final = await graph.ainvoke(
-        initial, {"recursion_limit": max(50, max_iterations * 10)}
-    )
+    with trace(
+        "agent_run",
+        target_profile=target_profile,
+        target_resource_type=target_resource_type,
+        fhir_version=fhir_version,
+        max_iterations=max_iterations,
+    ):
+        final = await graph.ainvoke(
+            initial, {"recursion_limit": max(50, max_iterations * 10)}
+        )
+    _obs_flush()
     return final  # type: ignore[return-value]

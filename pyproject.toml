@@ -15,7 +15,7 @@ dependencies = [
     "python-multipart>=0.0.12",
     "structlog>=24.4",
     "langgraph>=0.2.50",
-    "langfuse>=2.50",
+    "langfuse>=3.0",
     "openai>=1.50",
     "pyyaml>=6.0",
 ]

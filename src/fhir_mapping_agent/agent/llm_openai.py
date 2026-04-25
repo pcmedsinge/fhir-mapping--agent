@@ -14,6 +14,7 @@ import structlog
 from openai import AsyncOpenAI
 
 from fhir_mapping_agent.models import FieldMapping, MappingSpec, SourceFormat, SourceSchema
+from fhir_mapping_agent.observability import generation
 from fhir_mapping_agent.settings import settings
 
 log = structlog.get_logger(__name__)
@@ -81,6 +82,40 @@ class OpenAILLMClient:
             return "(no mapping yet)"
         return mapping.model_dump_json(exclude_none=True)
 
+    async def _traced_create(
+        self,
+        *,
+        name: str,
+        model: str,
+        messages: list[dict[str, str]],
+        response_format: dict[str, str] | None = None,
+    ) -> Any:
+        """Call ``chat.completions.create`` inside a Langfuse generation span.
+
+        Captures input messages, output text, and token usage. No-op spans
+        when Langfuse credentials aren't set.
+        """
+        kwargs: dict[str, Any] = {"model": model, "messages": messages}
+        if response_format is not None:
+            kwargs["response_format"] = response_format
+        with generation(name, model=model, input=messages) as gen:
+            resp = await self._client.chat.completions.create(**kwargs)
+            if gen is not None:
+                output = resp.choices[0].message.content if resp.choices else None
+                usage = getattr(resp, "usage", None)
+                usage_details: dict[str, int] | None = None
+                if usage is not None:
+                    usage_details = {
+                        "input": getattr(usage, "prompt_tokens", 0) or 0,
+                        "output": getattr(usage, "completion_tokens", 0) or 0,
+                        "total": getattr(usage, "total_tokens", 0) or 0,
+                    }
+                try:
+                    gen.update(output=output, usage_details=usage_details)
+                except Exception as exc:  # pragma: no cover - defensive
+                    log.debug("langfuse_update_failed", error=str(exc))
+            return resp
+
     # ---- LLMClient methods ----
 
     async def propose_mapping(self, state: dict[str, Any]) -> MappingSpec:
@@ -91,7 +126,8 @@ class OpenAILLMClient:
             f"Target resource: {target}\nTarget profile: {profile}\n"
             f"Source schema/sample:\n{self._schema_summary(src)}"
         )
-        resp = await self._client.chat.completions.create(
+        resp = await self._traced_create(
+            name="openai.propose_mapping",
             model=self._model,
             response_format={"type": "json_object"},
             messages=[
@@ -119,7 +155,8 @@ class OpenAILLMClient:
             f"Mapping spec:\n{self._mapping_summary(mapping)}\n\n"
             "Emit Python source for `def transform(payload): ...` that returns the FHIR resource."
         )
-        resp = await self._client.chat.completions.create(
+        resp = await self._traced_create(
+            name="openai.generate_code",
             model=self._codegen_model,
             messages=[
                 {"role": "system", "content": _GENERATE_SYSTEM},
@@ -146,7 +183,8 @@ class OpenAILLMClient:
             f"Validator issues: {issues_json}\n\n"
             f"Current mapping:\n{self._mapping_summary(mapping)}"
         )
-        resp = await self._client.chat.completions.create(
+        resp = await self._traced_create(
+            name="openai.reflect",
             model=self._model,
             messages=[
                 {"role": "system", "content": _REFLECT_SYSTEM},
