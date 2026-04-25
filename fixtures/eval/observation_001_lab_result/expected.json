@@ -1,0 +1,58 @@
+{
+  "resourceType": "Observation",
+  "id": "observation-001",
+  "meta": {
+    "profile": [
+      "http://hl7.org/fhir/us/core/StructureDefinition/us-core-observation-lab"
+    ]
+  },
+  "identifier": [
+    {
+      "system": "http://hospital-x.org/lab-order-id",
+      "value": "ORD-99821"
+    }
+  ],
+  "status": "final",
+  "category": [
+    {
+      "coding": [
+        {
+          "system": "http://terminology.hl7.org/CodeSystem/observation-category",
+          "code": "laboratory",
+          "display": "Laboratory"
+        }
+      ]
+    }
+  ],
+  "code": {
+    "coding": [
+      {
+        "system": "http://loinc.org",
+        "code": "4548-4",
+        "display": "Hemoglobin A1c/Hemoglobin.total in Blood"
+      }
+    ],
+    "text": "Hemoglobin A1c"
+  },
+  "subject": {
+    "reference": "Patient/patient-001",
+    "identifier": {
+      "system": "http://hospital-x.org/mrn",
+      "value": "MRN-12345"
+    }
+  },
+  "effectiveDateTime": "2026-03-12T08:30:00Z",
+  "issued": "2026-03-12T14:15:00Z",
+  "valueQuantity": {
+    "value": 6.8,
+    "unit": "%",
+    "system": "http://unitsofmeasure.org",
+    "code": "%"
+  },
+  "referenceRange": [
+    {
+      "low": {"value": 4.0, "unit": "%", "system": "http://unitsofmeasure.org", "code": "%"},
+      "high": {"value": 5.6, "unit": "%", "system": "http://unitsofmeasure.org", "code": "%"}
+    }
+  ]
+}

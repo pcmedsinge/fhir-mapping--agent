@@ -143,11 +143,11 @@ def test_stub_llm_client_shapes() -> None:
     }
     import asyncio
 
-    spec = asyncio.get_event_loop().run_until_complete(stub.propose_mapping(state))
+    spec = asyncio.run(stub.propose_mapping(state))
     assert isinstance(spec, MappingSpec)
     assert spec.target_resource_type == "Observation"
     assert isinstance(spec.mappings[0], FieldMapping)
-    code = asyncio.get_event_loop().run_until_complete(stub.generate_code(state))
+    code = asyncio.run(stub.generate_code(state))
     assert "def transform(payload):" in code
     assert "Observation" in code
 

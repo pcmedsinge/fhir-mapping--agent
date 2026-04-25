@@ -31,3 +31,9 @@ class MappingSpec(BaseModel):
         description="Python source code implementing the transform (validated by AST allow-list before execution)",
     )
     iteration: int = Field(default=0, ge=0, description="Refinement iteration number")
+
+    # TODO(phase-1.4): explicit handling of source fields with no profile mapping.
+    # Add `unmapped_fields: list[str]` and a structured `extensions: list[ExtensionMapping]`
+    # so custom fields can be preserved as FHIR extensions (3 strategies: drop+warn,
+    # map to known IG extension, generate custom extension under client namespace).
+    # See docs/usecases.md sec 2.8.

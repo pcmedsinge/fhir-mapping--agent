@@ -1,0 +1,22 @@
+fixture_id: patient_001_simple_csv
+description: Basic Patient with name, gender, DOB, MRN, phone, email from a flat CSV row
+target_profile: http://hl7.org/fhir/us/core/StructureDefinition/us-core-patient
+target_resource_type: Patient
+fhir_version: 4.0.1
+source_format: csv_row_as_json
+
+difficulty: easy
+tags:
+  - happy-path
+  - patient
+  - us-core
+expected_outcome: pass
+max_iterations: 2
+notes: |
+  Vanilla case. Transforms required:
+  - Field renames (PT_LAST_NM -> name.family, etc.)
+  - Date format MM/DD/YYYY -> YYYY-MM-DD
+  - Gender code F/M -> female/male
+  - MRN wrapped in identifier with US Core required type coding (MR)
+  - Phone/email split into telecom entries by system
+  No unmapped fields; all source columns map to standard US Core paths.

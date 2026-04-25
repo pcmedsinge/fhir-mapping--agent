@@ -1,0 +1,34 @@
+fixture_id: patient_002_with_unmapped_field
+description: Patient with one source column (PT_PREF_CONTACT_TIME) that has no US Core mapping; should be preserved as a custom FHIR extension under client namespace
+target_profile: http://hl7.org/fhir/us/core/StructureDefinition/us-core-patient
+target_resource_type: Patient
+fhir_version: 4.0.1
+source_format: csv_row_as_json
+
+difficulty: medium
+tags:
+  - patient
+  - us-core
+  - unmapped-field
+  - extension
+expected_outcome: pass
+max_iterations: 3
+notes: |
+  Tests the "extra column" problem: EHRs routinely carry fields that have no
+  standard FHIR mapping, but the client refuses to lose them.
+
+  Expected agent behavior:
+  - Map standard columns (name, DOB, gender, MRN) as in fixture 001
+  - Recognize PT_PREF_CONTACT_TIME has no US Core path
+  - Generate a custom extension under client namespace (http://hospital-x.org/...)
+  - HAPI validator should still pass (extensions are allowed unless profile forbids)
+
+  Acceptable variations the LLM-judge should accept:
+  - Different namespace URL (e.g., http://example.org/...) as long as it's a custom extension
+  - valueCode vs valueString for the time-of-day value
+  - Different StructureDefinition slug (preferred-contact-time vs preferredContactTime)
+
+  Failure modes this fixture catches:
+  - Agent silently drops the unmapped field (data loss)
+  - Agent invents a fake "standard" extension URL (hallucinates a real HL7 URL that doesn't exist)
+  - Agent puts the value in a wrong place (e.g., as a Patient.communication or note)

@@ -1,0 +1,39 @@
+fixture_id: observation_001_lab_result
+description: Lab result (Hemoglobin A1c) mapped to US Core Observation Lab profile, with LOINC code, UCUM units, and reference range
+target_profile: http://hl7.org/fhir/us/core/StructureDefinition/us-core-observation-lab
+target_resource_type: Observation
+fhir_version: 4.0.1
+source_format: csv_row_as_json
+
+difficulty: medium
+tags:
+  - observation
+  - lab
+  - us-core
+  - loinc
+  - ucum
+  - reference-range
+expected_outcome: pass
+max_iterations: 3
+notes: |
+  Lab result is the highest-volume FHIR resource type in real systems. This
+  fixture exercises:
+  - LOINC code (already in source as TEST_LOINC; agent should pass through)
+  - UCUM unit code (already in source as RESULT_UCUM)
+  - Status code translation (F -> final per HL7 v2 0123 -> FHIR observation-status)
+  - Required US Core fields: status, category=laboratory, code, subject, effective[x]
+  - Reference range with low/high quantities
+  - Subject reference using identifier-based reference (since we may not have a
+    server-assigned Patient ID at mapping time)
+  - String -> Decimal conversion for value (6.8 string in CSV -> 6.8 number in FHIR)
+
+  Acceptable LLM-judge variations:
+  - subject.reference may be omitted if only identifier-based reference is provided
+  - Order of array elements (category, identifier) doesn't matter
+  - Whether to include code.text in addition to code.coding (both valid)
+
+  Failure modes this catches:
+  - Agent puts string "6.8" instead of number 6.8 in valueQuantity.value
+  - Agent omits category (US Core MustSupport)
+  - Agent uses wrong status code system (e.g., uses "Final" instead of "final")
+  - Agent omits UCUM system URL (http://unitsofmeasure.org)

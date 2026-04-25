@@ -268,6 +268,34 @@ table stakes. The moats are:
 
 ---
 
+### 2.8 Custom fields with no profile mapping (the "extra column" problem)
+
+Real EHRs almost always carry fields that don't exist in US Core or any
+standard IG: `MyChart_PreferredContactTime`, `SpecimenCourierID`,
+`PriorStudyAccessionNumber`, `GestationalAgeAtBirth_Weeks`. The client
+still needs them — losing data is unacceptable.
+
+FHIR's official answer is **extensions**. Every resource can carry an
+`extension[]` array with arbitrary structured data. Three strategies the
+agent should support (planned for Phase 1.4+):
+
+| Strategy | When to use | Output |
+|---|---|---|
+| **Drop with warning** | Field is administrative junk (DB row IDs, source timestamps) | Skip mapping, record in `unmapped_fields` so a human reviewer sees it |
+| **Map to known IG extension** | Field is medically meaningful and a published extension exists (HL7, US Core, UK Core, etc.) | Use the published canonical URL |
+| **Generate custom extension** | No standard exists, client wants it preserved | Mint a URL under client's namespace, e.g. `http://hospital-x.org/fhir/StructureDefinition/preferred-contact-time` |
+
+HAPI validation accepts extensions even against US Core — they're allowed
+unless a profile explicitly forbids them (almost never).
+
+**Today's status (Phase 1.2):** the codegen LLM *can* emit extensions
+(nothing stops it), but we have no explicit model field for unmapped
+sources, no extension registry lookup, and no eval coverage for this case.
+Phase 1.3 fixtures will include at least one unmappable-field case so we
+start measuring this immediately.
+
+---
+
 ## 5. What this project is *not* (scope guardrails)
 
 To stay honest and avoid scope creep:
