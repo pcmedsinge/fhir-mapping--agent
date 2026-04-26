@@ -28,6 +28,18 @@ class Settings(BaseSettings):
     langfuse_secret_key: str | None = None
     langfuse_host: str = "https://cloud.langfuse.com"
 
+    # API security — when set, all non-health endpoints require X-API-Key header.
+    # Leave unset (None) to disable auth (useful for local dev).
+    api_key: str | None = None
+
+    # Rate limiting — requests per minute per API key (or per IP when auth disabled).
+    # Set to 0 to disable.
+    rate_limit_rpm: int = 60
+
+    # Job store — max in-memory jobs retained; TTL in seconds before expiry.
+    job_store_max: int = 1000
+    job_store_ttl_seconds: int = 3600
+
     # External services
     hapi_validator_url: str = "http://localhost:8081"
     terminology_url: str = "https://tx.fhir.org/r4"
