@@ -1,0 +1,106 @@
+name: Deploy to Azure Container Apps
+
+# Triggers:
+#   - push to `main` after CI passes (automatic rolling deploy to dev)
+#   - manual workflow_dispatch for staging / prod promotions
+#
+# Required GitHub Actions secrets (set in repo Settings → Secrets):
+#   AZURE_CREDENTIALS          — `az ad sp create-for-rbac --sdk-auth` JSON
+#   AZURE_RESOURCE_GROUP       — e.g. fhir-mapping-agent-rg
+#   AZURE_ACR_NAME             — e.g. fhirmapacrdev  (must match infra/main.bicep)
+#   OPENAI_API_KEY
+#   API_KEY                    — secret for X-API-Key header
+#   LANGFUSE_PUBLIC_KEY        — optional
+#   LANGFUSE_SECRET_KEY        — optional
+
+on:
+  push:
+    branches: [main, master]
+  workflow_dispatch:
+    inputs:
+      env:
+        description: "Target environment"
+        required: true
+        default: "dev"
+        type: choice
+        options: [dev, staging, prod]
+
+jobs:
+  deploy:
+    name: Build, push, deploy
+    runs-on: ubuntu-latest
+    environment: ${{ github.event.inputs.env || 'dev' }}
+
+    steps:
+      - uses: actions/checkout@v4
+
+      # -----------------------------------------------------------------------
+      # Azure login
+      # -----------------------------------------------------------------------
+      - name: Azure login
+        uses: azure/login@v2
+        with:
+          creds: ${{ secrets.AZURE_CREDENTIALS }}
+
+      # -----------------------------------------------------------------------
+      # Build & push Docker image to ACR
+      # -----------------------------------------------------------------------
+      - name: Log in to ACR
+        run: |
+          az acr login --name ${{ secrets.AZURE_ACR_NAME }}
+
+      - name: Set image tag
+        id: tag
+        run: echo "tag=sha-$(git rev-parse --short HEAD)" >> "$GITHUB_OUTPUT"
+
+      - name: Build and push
+        run: |
+          IMAGE="${{ secrets.AZURE_ACR_NAME }}.azurecr.io/fhir-mapping-agent:${{ steps.tag.outputs.tag }}"
+          docker build -t "$IMAGE" .
+          docker push "$IMAGE"
+          # Also tag as 'latest' for convenience
+          docker tag "$IMAGE" \
+            "${{ secrets.AZURE_ACR_NAME }}.azurecr.io/fhir-mapping-agent:latest"
+          docker push \
+            "${{ secrets.AZURE_ACR_NAME }}.azurecr.io/fhir-mapping-agent:latest"
+
+      # -----------------------------------------------------------------------
+      # Bicep deployment (idempotent — creates resources on first run)
+      # -----------------------------------------------------------------------
+      - name: Deploy Bicep template
+        uses: azure/arm-deploy@v2
+        with:
+          resourceGroupName: ${{ secrets.AZURE_RESOURCE_GROUP }}
+          template: infra/main.bicep
+          parameters: >
+            env=${{ github.event.inputs.env || 'dev' }}
+            imageTag=${{ steps.tag.outputs.tag }}
+            apiKey=${{ secrets.API_KEY }}
+            openaiApiKey=${{ secrets.OPENAI_API_KEY }}
+            langfusePublicKey=${{ secrets.LANGFUSE_PUBLIC_KEY || '' }}
+            langfuseSecretKey=${{ secrets.LANGFUSE_SECRET_KEY || '' }}
+          failOnStdErr: false
+
+      # -----------------------------------------------------------------------
+      # Smoke test the live endpoint
+      # -----------------------------------------------------------------------
+      - name: Smoke test /health
+        run: |
+          APP_URL=$(az containerapp show \
+            --resource-group ${{ secrets.AZURE_RESOURCE_GROUP }} \
+            --name fhirmap-api-${{ github.event.inputs.env || 'dev' }} \
+            --query "properties.configuration.ingress.fqdn" -o tsv)
+          echo "Deployed to https://${APP_URL}"
+          # Retry for up to 60s while the new revision warms up
+          for i in $(seq 1 6); do
+            STATUS=$(curl -s -o /dev/null -w "%{http_code}" \
+              "https://${APP_URL}/health")
+            if [ "$STATUS" = "200" ]; then
+              echo "Health check passed (attempt $i)"
+              exit 0
+            fi
+            echo "Attempt $i: HTTP $STATUS — retrying in 10s"
+            sleep 10
+          done
+          echo "Health check failed after 60s"
+          exit 1
