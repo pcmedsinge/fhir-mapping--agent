@@ -29,6 +29,10 @@ dev = [
     "mypy>=1.13",
     "pre-commit>=4.0",
 ]
+demo = [
+    "streamlit>=1.35",
+    "requests>=2.32",
+]
 
 [build-system]
 requires = ["hatchling"]

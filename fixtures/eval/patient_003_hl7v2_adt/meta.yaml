@@ -1,0 +1,27 @@
+fixture_id: patient_003_hl7v2_adt
+description: Patient demographics extracted from an HL7v2 ADT^A01 admit message (PID segment)
+target_profile: http://hl7.org/fhir/us/core/StructureDefinition/us-core-patient
+target_resource_type: Patient
+fhir_version: 4.0.1
+source_format: hl7v2
+
+difficulty: medium
+tags:
+  - patient
+  - us-core
+  - hl7v2
+  - adt
+expected_outcome: pass
+max_iterations: 3
+notes: |
+  HL7v2 is the most widely deployed healthcare messaging standard, used in
+  virtually every hospital built before 2015 and still running in thousands
+  of systems today.
+
+  This fixture exercises:
+  - Pipe-delimited segment parsing (MSH, PID, PV1)
+  - Composite field extraction (PID-5: Williams^Robert^James)
+  - Date format 8-digit YYYYMMDD -> YYYY-MM-DD
+  - Gender code M -> male
+  - MRN extraction from CX data type (PID-3: MRN-54321^^^HOSPITAL^MR)
+  - Address extraction from PID-11
