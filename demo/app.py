@@ -1,10 +1,9 @@
-"""FHIR Mapping Agent — compact Streamlit demo.
+"""FHIR Mapping Agent — live demo.
 
 Run:
     HAPI_VALIDATOR_URL="" uv run uvicorn fhir_mapping_agent.api.main:app --port 8000 &
     uv run streamlit run demo/app.py --server.port 8501
 """
-
 from __future__ import annotations
 
 import json
@@ -15,9 +14,14 @@ import streamlit as st
 
 API_BASE = "http://localhost:8000"
 
-# ---------------------------------------------------------------------------
-# Pre-built examples
-# ---------------------------------------------------------------------------
+STEP_ICONS = {
+    "analyze": "🔍",
+    "propose_mapping": "📐",
+    "generate_code": "💻",
+    "run_sandbox": "▶",
+    "validate": "✅",
+    "reflect": "🔄",
+}
 
 EXAMPLES = {
     "🏥 Patient — CSV / EHR export": {
@@ -66,9 +70,7 @@ EXAMPLES = {
     },
 }
 
-# ---------------------------------------------------------------------------
-# Page config + CSS overrides
-# ---------------------------------------------------------------------------
+# ── Page config ───────────────────────────────────────────────────────────────
 
 st.set_page_config(
     page_title="FHIR Mapping Agent",
@@ -80,23 +82,35 @@ st.set_page_config(
 st.markdown(
     """
     <style>
-      .block-container { padding-top: 1rem !important; padding-bottom: 0.5rem !important; }
-      h1 { margin-bottom: 0.2rem !important; font-size: 1.4rem !important; }
-      h2, h3 { margin-top: 0.4rem !important; margin-bottom: 0.2rem !important; font-size: 1.05rem !important; }
-      .stAlert { padding: 0.4rem 0.8rem !important; font-size: 0.85rem !important; }
-      .stSelectbox label { font-size: 0.85rem !important; margin-bottom: 0 !important; }
-      .stTextArea { margin-top: 0 !important; }
-      .stJson { font-size: 0.8rem !important; }
-      .streamlit-expanderHeader { font-size: 0.85rem !important; padding: 0.3rem 0.5rem !important; }
-      div[data-testid="stExpander"] { border: none !important; }
+      /* Tight top padding */
+      .block-container { padding-top: 0.8rem !important; padding-bottom: 0.5rem !important; }
+      /* Title — readable, not squished */
+      h1 { font-size: 1.7rem !important; margin: 0 0 0.1rem 0 !important; white-space: nowrap; }
+      h3 { font-size: 1.0rem !important; margin: 0 0 0.3rem 0 !important; }
+      /* Bigger selectbox text (example picker) */
+      [data-baseweb="select"] span { font-size: 1.05rem !important; }
+      div[data-baseweb="select"] > div { min-height: 42px !important; align-items: center !important; }
+      /* Alert boxes */
+      .stAlert { padding: 0.4rem 0.8rem !important; font-size: 0.88rem !important; }
+      /* JSON viewer */
+      .stJson { font-size: 0.82rem !important; }
+      /* Expander for long steps */
+      details > summary { font-size: 0.9rem !important; padding: 0.3rem 0.5rem !important; }
+      div[data-testid="stExpander"] { margin: 2px 0 !important; }
+      /* Step rows */
+      .step-row {
+        font-size: 0.88rem;
+        padding: 4px 0 4px 10px;
+        border-left: 3px solid #4a9eff;
+        margin: 4px 0;
+        line-height: 1.4;
+      }
     </style>
     """,
     unsafe_allow_html=True,
 )
 
-# ---------------------------------------------------------------------------
-# Collapsed sidebar
-# ---------------------------------------------------------------------------
+# ── Sidebar ───────────────────────────────────────────────────────────────────
 
 with st.sidebar:
     st.markdown("### 🏥 FHIR Mapping Agent")
@@ -108,9 +122,7 @@ with st.sidebar:
         "**Powered by:** GPT-4o-mini · LangGraph · FastAPI"
     )
 
-# ---------------------------------------------------------------------------
-# Health check
-# ---------------------------------------------------------------------------
+# ── Health check ──────────────────────────────────────────────────────────────
 
 
 @st.cache_data(ttl=5)
@@ -129,83 +141,137 @@ if not _check_health():
     )
     st.stop()
 
-# ---------------------------------------------------------------------------
-# Title row
-# ---------------------------------------------------------------------------
+# ── Title row ─────────────────────────────────────────────────────────────────
 
-title_col, badge_col = st.columns([8, 2])
+title_col, badge_col = st.columns([9, 1])
 with title_col:
-    st.markdown(
-        "## 🏥 FHIR Mapping Agent &nbsp; "
-        "<span style='font-size:0.8rem;color:gray'>Live Demo</span>",
-        unsafe_allow_html=True,
-    )
+    st.markdown("# 🏥 FHIR Mapping Agent  <span style='font-size:0.85rem;color:#888;font-weight:normal'>— Live Demo</span>", unsafe_allow_html=True)
 with badge_col:
-    st.success("API online", icon="🟢")
+    st.success("API ✓", icon="🟢")
 
-# ---------------------------------------------------------------------------
-# Controls row
-# ---------------------------------------------------------------------------
+# ── Controls row ──────────────────────────────────────────────────────────────
 
-pick_col, fmt_col, btn_col = st.columns([5, 1, 1])
-
+pick_col, btn_col = st.columns([8, 1])
 with pick_col:
-    example_name = st.selectbox("Example", options=list(EXAMPLES.keys()), label_visibility="collapsed")
-
-example = EXAMPLES[example_name]
-
-with fmt_col:
-    st.markdown(
-        f"<div style='padding:6px 0;font-size:0.8rem;color:gray'>"
-        f"<b>{example['source_format'].upper()}</b><br>"
-        f"{example['target_profile'].split('/')[-1][:22]}</div>",
-        unsafe_allow_html=True,
+    example_name = st.selectbox(
+        "Example",
+        options=list(EXAMPLES.keys()),
+        label_visibility="collapsed",
     )
-
 with btn_col:
     run_btn = st.button("▶ Run", type="primary", use_container_width=True)
 
-st.caption(f"💡 {example['hint']}")
+example = EXAMPLES[example_name]
+st.caption(
+    f"💡 **{example['source_format'].upper()}** &nbsp;·&nbsp; "
+    f"{example['target_profile'].split('/')[-1]} &nbsp;·&nbsp; "
+    f"{example['hint']}",
+)
 
-# ---------------------------------------------------------------------------
-# Three-column layout: source | FHIR output | agent steps
-# ---------------------------------------------------------------------------
+# ── Three bordered panels ─────────────────────────────────────────────────────
 
-src_col, out_col, trace_col = st.columns([2, 2, 2])
+src_col, out_col, trace_col = st.columns(3)
 
 payload_val = example["payload"]
 
+# Source panel — static, always visible
 with src_col:
-    st.markdown("**Source data**")
-    if isinstance(payload_val, str):
-        raw_display = payload_val.replace("\r", "\n")
-        source_text = st.text_area("hl7", value=raw_display, height=160, label_visibility="collapsed")
-        payload_to_send = source_text.replace("\n", "\r")
-    else:
-        source_json = st.text_area(
-            "json", value=json.dumps(payload_val, indent=2),
-            height=160, label_visibility="collapsed",
-        )
-        try:
-            payload_to_send = json.loads(source_json)
-        except json.JSONDecodeError:
-            st.error("Invalid JSON")
-            payload_to_send = None
+    with st.container(border=True):
+        st.markdown("### 📄 Source data")
+        if isinstance(payload_val, str):
+            raw_display = payload_val.replace("\r", "\n")
+            source_text = st.text_area(
+                "hl7", value=raw_display, height=220, label_visibility="collapsed"
+            )
+            payload_to_send = source_text.replace("\n", "\r")
+        else:
+            source_json = st.text_area(
+                "json",
+                value=json.dumps(payload_val, indent=2),
+                height=220,
+                label_visibility="collapsed",
+            )
+            try:
+                payload_to_send = json.loads(source_json)
+            except json.JSONDecodeError:
+                st.error("Invalid JSON")
+                payload_to_send = None
 
+# Live-update placeholders for the other two panels
 out_placeholder = out_col.empty()
 trace_placeholder = trace_col.empty()
 
-with out_placeholder.container():
-    st.markdown("**FHIR output**")
-    st.caption("Click ▶ Run to map this data")
 
-with trace_placeholder.container():
-    st.markdown("**Agent steps**")
-    st.caption("Reasoning trace will appear here")
+def _render_out_idle() -> None:
+    with out_placeholder.container():
+        with st.container(border=True):
+            st.markdown("### 🏥 FHIR output")
+            st.caption("Click ▶ Run to map this data")
 
-# ---------------------------------------------------------------------------
-# API helpers
-# ---------------------------------------------------------------------------
+
+def _render_out_running() -> None:
+    with out_placeholder.container():
+        with st.container(border=True):
+            st.markdown("### 🏥 FHIR output")
+            st.info("⏳ Agent is mapping — result appears when done", icon="⏳")
+
+
+def _render_out_result(result: dict, error: str | None) -> None:
+    fhir_resource = result.get("transformed_resource")
+    is_conformant = result.get("is_conformant", False)
+    iterations = result.get("iterations", "?")
+    rtype = result.get("target_resource_type", "?")
+    badge = "🟡 validator offline" if not is_conformant else "✅ conformant"
+
+    with out_placeholder.container():
+        with st.container(border=True):
+            st.markdown("### 🏥 FHIR output")
+            st.caption(f"{rtype} · {badge} · {iterations} iteration(s)")
+            if fhir_resource:
+                st.json(fhir_resource, expanded=2)
+            elif error:
+                st.error(f"Agent failed: {error}")
+            else:
+                st.warning("No resource produced.")
+
+
+def _render_trace(history: list[str], running: bool = False) -> None:
+    with trace_placeholder.container():
+        with st.container(border=True):
+            st.markdown("### 🤖 Agent steps")
+            if not history:
+                if running:
+                    st.caption("⏳ Agent starting…")
+                else:
+                    st.caption("Reasoning trace will appear here after you run")
+                return
+            for step in history:
+                parts = step.split(":", 1)
+                node = parts[0].strip()
+                detail = parts[1].strip() if len(parts) > 1 else ""
+                icon = next((v for k, v in STEP_ICONS.items() if node.startswith(k)), "•")
+                if len(detail) > 80:
+                    with st.expander(f"{icon} {node}", expanded=True):
+                        st.markdown(
+                            f"<div style='font-size:0.85rem;line-height:1.5'>{detail}</div>",
+                            unsafe_allow_html=True,
+                        )
+                else:
+                    st.markdown(
+                        f"<div class='step-row'>{icon} <b>{node}</b>"
+                        + (f" — {detail}" if detail else "")
+                        + "</div>",
+                        unsafe_allow_html=True,
+                    )
+            if running:
+                st.caption("⏳ Next step running…")
+
+
+# Render idle state on page load
+_render_out_idle()
+_render_trace([], running=False)
+
+# ── API helpers ───────────────────────────────────────────────────────────────
 
 
 def _submit_job(source_format: str, payload, target_profile: str) -> str:
@@ -220,66 +286,55 @@ def _submit_job(source_format: str, payload, target_profile: str) -> str:
     return r.json()["job_id"]
 
 
-def _poll_job(job_id: str, timeout: int = 120) -> dict:
-    deadline = time.time() + timeout
-    while time.time() < deadline:
-        r = requests.get(f"{API_BASE}/jobs/{job_id}", timeout=5)
-        data = r.json()
-        if data["status"] in ("completed", "failed"):
-            return data
-        time.sleep(2)
-    raise TimeoutError(f"Job {job_id} did not finish in {timeout}s")
-
-
-# ---------------------------------------------------------------------------
-# Run agent
-# ---------------------------------------------------------------------------
+# ── Run with live step updates ────────────────────────────────────────────────
 
 if run_btn and payload_to_send is not None:
-    with st.spinner("Agent running… ~20–40 s"):
+
+    # 1. Submit job
+    try:
+        job_id = _submit_job(
+            example["source_format"], payload_to_send, example["target_profile"]
+        )
+    except Exception as exc:
+        st.error(f"Failed to submit job: {exc}")
+        st.stop()
+
+    # 2. Show "running" in FHIR panel immediately
+    _render_out_running()
+    _render_trace([], running=True)
+
+    # 3. Poll loop — updates agent steps panel live as each node completes
+    result_data: dict | None = None
+    deadline = time.time() + 120
+
+    while time.time() < deadline:
         try:
-            job_id = _submit_job(example["source_format"], payload_to_send, example["target_profile"])
-            result_data = _poll_job(job_id)
-        except Exception as exc:
-            st.error(f"Error: {exc}")
-            st.stop()
+            resp = requests.get(f"{API_BASE}/jobs/{job_id}", timeout=5)
+            data = resp.json()
+        except Exception:
+            time.sleep(2)
+            continue
 
-    result = result_data.get("result") or {}
-    fhir_resource = result.get("transformed_resource")
-    history = result.get("history", [])
-    error = result_data.get("error") or result.get("error")
-    is_conformant = result.get("is_conformant", False)
-    iterations = result.get("iterations", "?")
+        partial_history: list[str] = (data.get("result") or {}).get("history", [])
+        is_done = data["status"] in ("completed", "failed")
 
-    ICON = {
-        "analyze": "🔍", "propose_mapping": "📐", "generate_code": "💻",
-        "run_sandbox": "▶", "validate": "✅", "reflect": "🔄",
-    }
+        # Live-update the agent steps column on every poll tick
+        _render_trace(partial_history, running=not is_done)
 
-    with out_placeholder.container():
-        st.markdown("**FHIR output**")
-        badge = "🟡 validator offline" if not is_conformant else "✅ conformant"
-        st.caption(f"{result.get('target_resource_type','?')} · {badge} · {iterations} iteration(s)")
-        if fhir_resource:
-            st.json(fhir_resource, expanded=2)
-        elif error:
-            st.error(f"Agent failed: {error}")
-        else:
-            st.warning("No resource produced.")
+        if is_done:
+            result_data = data
+            break
 
-    with trace_placeholder.container():
-        st.markdown("**Agent steps**")
-        for step in history:
-            parts = step.split(":", 1)
-            node = parts[0].strip()
-            detail = parts[1].strip() if len(parts) > 1 else ""
-            icon = next((v for k, v in ICON.items() if node.startswith(k)), "•")
-            if len(detail) > 60:
-                with st.expander(f"{icon} {node}", expanded=False):
-                    st.markdown(detail)
-            else:
-                st.markdown(
-                    f"<div style='font-size:0.82rem;padding:2px 0'>"
-                    f"{icon} <b>{node}</b> — {detail}</div>",
-                    unsafe_allow_html=True,
-                )
+        time.sleep(2)
+
+    if result_data is None:
+        st.error("Timed out waiting for agent (120 s)")
+        st.stop()
+
+    # 4. Render final outputs
+    final_result = result_data.get("result") or {}
+    final_error = result_data.get("error") or final_result.get("error")
+    final_history = final_result.get("history", [])
+
+    _render_out_result(final_result, final_error)
+    _render_trace(final_history, running=False)
