@@ -84,8 +84,8 @@ st.markdown(
     <style>
       /* Tight top padding */
       .block-container { padding-top: 0.8rem !important; padding-bottom: 0.5rem !important; }
-      /* Title — readable, not squished */
-      h1 { font-size: 1.7rem !important; margin: 0 0 0.1rem 0 !important; white-space: nowrap; }
+      /* Title — allow wrap, never clip */
+      h1 { font-size: 1.55rem !important; margin: 0 0 0.1rem 0 !important; white-space: normal !important; overflow: visible !important; }
       h3 { font-size: 1.0rem !important; margin: 0 0 0.3rem 0 !important; }
       /* Bigger selectbox text (example picker) */
       [data-baseweb="select"] span { font-size: 1.05rem !important; }
@@ -141,17 +141,21 @@ if not _check_health():
     )
     st.stop()
 
-# ── Title row ─────────────────────────────────────────────────────────────────
+# ── Title + controls row ────────────────────────────────────────────────────
 
-title_col, badge_col = st.columns([9, 1])
-with title_col:
-    st.markdown("# 🏥 FHIR Mapping Agent  <span style='font-size:0.85rem;color:#888;font-weight:normal'>— Live Demo</span>", unsafe_allow_html=True)
-with badge_col:
-    st.success("API ✓", icon="🟢")
+# Title and API badge on one line — no columns, no clipping
+st.markdown(
+    "<h1 style='display:flex;align-items:center;gap:0.6rem;flex-wrap:nowrap;'>"
+    "🏥 FHIR Mapping Agent"
+    "<span style='font-size:0.8rem;color:#888;font-weight:normal'>Live Demo</span>"
+    "<span style='margin-left:auto;font-size:0.82rem;background:#1a4a1a;color:#5dbb5d;"
+    "border:1px solid #2d7a2d;border-radius:6px;padding:3px 10px;white-space:nowrap;"
+    "font-weight:500'>🟢 API online</span>"
+    "</h1>",
+    unsafe_allow_html=True,
+)
 
-# ── Controls row ──────────────────────────────────────────────────────────────
-
-pick_col, btn_col = st.columns([8, 1])
+pick_col, btn_col = st.columns([7, 2])
 with pick_col:
     example_name = st.selectbox(
         "Example",
@@ -181,14 +185,14 @@ with src_col:
         if isinstance(payload_val, str):
             raw_display = payload_val.replace("\r", "\n")
             source_text = st.text_area(
-                "hl7", value=raw_display, height=220, label_visibility="collapsed"
+                "hl7", value=raw_display, height=480, label_visibility="collapsed"
             )
             payload_to_send = source_text.replace("\n", "\r")
         else:
             source_json = st.text_area(
                 "json",
                 value=json.dumps(payload_val, indent=2),
-                height=220,
+                height=480,
                 label_visibility="collapsed",
             )
             try:
