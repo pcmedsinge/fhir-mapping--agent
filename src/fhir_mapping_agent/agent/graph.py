@@ -194,8 +194,21 @@ async def run_sandbox_node(state: AgentState) -> dict[str, Any]:
                 "error": "no generated code",
                 "history": history,
             }
+        # source_payload may arrive as a JSON string (from the API) or already
+        # a dict (from direct callers / tests). Normalise to dict so the sandbox
+        # receives a proper Python object, not a double-encoded JSON string.
+        import json as _json  # local import — only stdlib, safe here
+
+        raw_payload = state.get("source_payload")
+        if isinstance(raw_payload, str):
+            try:
+                payload = _json.loads(raw_payload)
+            except Exception:
+                payload = raw_payload  # leave as-is; sandbox will error meaningfully
+        else:
+            payload = raw_payload
         try:
-            result = await sandbox.execute(mapping.generated_code, state.get("source_payload"))
+            result = await sandbox.execute(mapping.generated_code, payload)
             history.append(f"run_sandbox: ok resourceType={result.get('resourceType')}")
             return {"transformed_resource": result, "error": None, "history": history}
         except sandbox.SandboxError as e:
