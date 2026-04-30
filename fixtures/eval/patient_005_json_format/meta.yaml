@@ -1,0 +1,19 @@
+fixture_id: patient_005_json_format
+description: Patient from a JSON source with snake_case key names instead of CSV codes
+target_profile: http://hl7.org/fhir/us/core/StructureDefinition/us-core-patient
+target_resource_type: Patient
+fhir_version: 4.0.1
+source_format: json
+difficulty: easy
+tags:
+  - patient
+  - us-core
+  - json
+  - happy-path
+expected_outcome: pass
+max_iterations: 2
+notes: |
+  Key names differ from CSV fixture (snake_case, not hospital system codes).
+  Agent must infer mapping from semantics, not just exact-match on key name.
+  date_of_birth is ISO-8601 so no date normalization needed.
+  sex="M" -> gender="male".

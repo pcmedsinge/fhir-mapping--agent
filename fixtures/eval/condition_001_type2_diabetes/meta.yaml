@@ -1,0 +1,27 @@
+fixture_id: condition_001_type2_diabetes
+description: Active Type 2 Diabetes Mellitus condition with dual SNOMED + ICD-10 coding
+target_profile: http://hl7.org/fhir/us/core/StructureDefinition/us-core-condition-problems-health-concerns
+target_resource_type: Condition
+fhir_version: 4.0.1
+source_format: json
+difficulty: medium
+tags:
+  - condition
+  - us-core
+  - snomed
+  - icd10
+  - diabetes
+expected_outcome: pass
+max_iterations: 3
+notes: |
+  Condition resource tests:
+  - clinicalStatus from http://terminology.hl7.org/CodeSystem/condition-clinical (active)
+  - verificationStatus from http://terminology.hl7.org/CodeSystem/condition-ver-status (confirmed)
+  - Dual coding: SNOMED 44054006 + ICD-10-CM E11.9 in the same code.coding array
+  - onsetDateTime from onset_date field
+  - recordedDate from recorded_date field
+
+  Common agent mistakes caught:
+  - Using wrong system URLs for clinicalStatus / verificationStatus
+  - Putting clinicalStatus code as a string instead of a CodeableConcept
+  - Omitting verificationStatus (US Core MustSupport)

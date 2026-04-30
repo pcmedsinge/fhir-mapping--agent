@@ -1,0 +1,10 @@
+{
+  "last_name": "Chen",
+  "first_name": "Wei",
+  "middle_name": "Li",
+  "date_of_birth": "1990-07-04",
+  "sex": "M",
+  "medical_record_number": "MRN-77654",
+  "phone_number": "555-0234",
+  "email_address": "wei.chen@example.com"
+}

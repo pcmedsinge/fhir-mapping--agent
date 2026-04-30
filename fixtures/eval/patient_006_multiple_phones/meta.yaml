@@ -1,0 +1,18 @@
+fixture_id: patient_006_multiple_phones
+description: Patient with separate home, work, and mobile phone fields
+target_profile: http://hl7.org/fhir/us/core/StructureDefinition/us-core-patient
+target_resource_type: Patient
+fhir_version: 4.0.1
+source_format: csv
+difficulty: medium
+tags:
+  - patient
+  - us-core
+  - telecom
+expected_outcome: pass
+max_iterations: 2
+notes: |
+  Three distinct phone fields must be mapped to three telecom entries with the
+  correct FHIR use values: home, work, mobile.
+  Validates that agent handles repeated telecom types and does not deduplicate
+  or drop any phone number.

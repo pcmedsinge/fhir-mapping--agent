@@ -1,0 +1,9 @@
+{
+  "patient_mrn": "MRN-12345",
+  "condition": "Essential Hypertension",
+  "snomed": "59621000",
+  "icd10": "I10",
+  "status": "active",
+  "verification": "confirmed",
+  "onset": "2021-06-01"
+}

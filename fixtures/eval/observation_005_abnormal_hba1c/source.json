@@ -1,0 +1,14 @@
+{
+  "LAB_ORDER": "ORD-77009",
+  "PAT_MRN": "MRN-44321",
+  "TEST_NAME": "Hemoglobin A1c",
+  "TEST_LOINC": "4548-4",
+  "RESULT": "9.2",
+  "UNIT": "%",
+  "UCUM": "%",
+  "ABNORMAL_FLAG": "H",
+  "REF_LOW": "4.0",
+  "REF_HIGH": "5.6",
+  "STATUS": "F",
+  "COLLECTED": "2026-04-01T08:00:00Z"
+}

@@ -1,0 +1,30 @@
+fixture_id: medication_001_metformin
+description: Active metformin 1000 mg oral tablet BID MedicationRequest with RxNorm code
+target_profile: http://hl7.org/fhir/us/core/StructureDefinition/us-core-medicationrequest
+target_resource_type: MedicationRequest
+fhir_version: 4.0.1
+source_format: json
+difficulty: medium
+tags:
+  - medication
+  - us-core
+  - rxnorm
+  - dosage
+  - metformin
+expected_outcome: pass
+max_iterations: 3
+notes: |
+  MedicationRequest tests:
+  - medicationCodeableConcept with RxNorm 860975 (metformin 1000 MG Oral Tablet)
+  - status: active, intent: order
+  - dosageInstruction with:
+    - route: oral (SNOMED 26643006)
+    - doseAndRate[0].doseQuantity: 1000 mg (UCUM mg)
+    - timing.repeat: frequency=2 period=1 periodUnit=d (BID = twice per day)
+  - authoredOn from prescribe_date
+  - requester as NPI identifier reference (no FHIR id needed)
+
+  Common mistakes:
+  - Using wrong RxNorm system URL (correct: http://www.nlm.nih.gov/research/umls/rxnorm)
+  - Missing doseAndRate array wrapper (it's an array in FHIR R4)
+  - Using text "BID" instead of structured timing

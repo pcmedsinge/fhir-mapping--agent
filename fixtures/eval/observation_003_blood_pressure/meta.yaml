@@ -1,0 +1,27 @@
+fixture_id: observation_003_blood_pressure
+description: Blood pressure panel with systolic and diastolic as FHIR Observation components
+target_profile: http://hl7.org/fhir/us/core/StructureDefinition/us-core-blood-pressure
+target_resource_type: Observation
+fhir_version: 4.0.1
+source_format: csv
+difficulty: hard
+tags:
+  - observation
+  - vital-signs
+  - us-core
+  - component
+  - blood-pressure
+expected_outcome: pass
+max_iterations: 3
+notes: |
+  Blood pressure requires the FHIR component[] array pattern, which is the
+  hardest Observation structure to generate correctly. Tests:
+  - Panel code LOINC 55284-4 on the root Observation
+  - component[0]: systolic LOINC 8480-6, value 128 mmHg (mm[Hg] in UCUM)
+  - component[1]: diastolic LOINC 8462-4, value 82 mmHg
+  - category: vital-signs (NOT laboratory)
+  - US Core Blood Pressure profile requires exactly these 2 components
+
+  Acceptable variations:
+  - Ordering of systolic/diastolic components may vary
+  - code.text is optional

@@ -1,0 +1,13 @@
+{
+  "LAB_ID": "ORD-88112",
+  "PAT_MRN": "MRN-12345",
+  "TEST": "Fasting Glucose",
+  "LOINC": "1558-6",
+  "VALUE": "95",
+  "UNIT": "mg/dL",
+  "UCUM": "mg/dL",
+  "REF_LOW": "70",
+  "REF_HIGH": "100",
+  "STATUS": "F",
+  "COLLECTED": "2026-04-10T07:30:00Z"
+}

@@ -1,0 +1,23 @@
+fixture_id: observation_002_blood_glucose
+description: Fasting blood glucose lab result (LOINC 1558-6) mapped to US Core Observation Lab
+target_profile: http://hl7.org/fhir/us/core/StructureDefinition/us-core-observation-lab
+target_resource_type: Observation
+fhir_version: 4.0.1
+source_format: csv
+difficulty: medium
+tags:
+  - observation
+  - lab
+  - us-core
+  - loinc
+  - ucum
+expected_outcome: pass
+max_iterations: 3
+notes: |
+  Common lab result. Tests:
+  - LOINC 1558-6 (Fasting glucose [Mass/volume] in Serum or Plasma)
+  - UCUM mg/dL (milligrams per deciliter)
+  - String "95" in source -> number 95 in valueQuantity.value
+  - Reference range with low and high boundaries
+  - Status F -> final
+  - effectiveDateTime from COLLECTED field (already ISO-8601)

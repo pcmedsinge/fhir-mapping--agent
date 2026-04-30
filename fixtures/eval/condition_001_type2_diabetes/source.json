@@ -1,0 +1,10 @@
+{
+  "patient_mrn": "MRN-12345",
+  "condition_name": "Type 2 Diabetes Mellitus",
+  "snomed_code": "44054006",
+  "icd10_code": "E11.9",
+  "clinical_status": "active",
+  "verification_status": "confirmed",
+  "onset_date": "2019-03-15",
+  "recorded_date": "2026-01-10"
+}

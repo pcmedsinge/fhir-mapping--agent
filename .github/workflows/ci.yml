@@ -61,7 +61,7 @@ jobs:
       - name: Run eval harness (offline mode)
         # --no-llm-judge     : skip GPT-4o judge (no OPENAI_API_KEY in CI)
         # --skip-fixture-validation : skip HAPI pre-flight (no Docker in CI)
-        # --threshold 0.0    : never hard-fail on score; CI gate is exit code 2 only
+        # --threshold 0.80   : hard-fail CI if conformance drops below 80%
         # --output           : save report for upload
         run: |
           mkdir -p eval-reports
@@ -69,14 +69,17 @@ jobs:
             --fixtures-dir fixtures/eval \
             --no-llm-judge \
             --skip-fixture-validation \
-            --threshold 0.0 \
+            --threshold 0.80 \
             --output eval-reports/ci-eval.json
           EXIT=$?
           if [ $EXIT -eq 2 ]; then
             echo "::error::Eval pre-flight failed (exit 2) — check HAPI or fixture JSON."
             exit 2
           fi
-          # Exit 1 = threshold not met; treat as warning in CI, not a build failure.
+          if [ $EXIT -eq 1 ]; then
+            echo "::error::Eval threshold not met — conformance below 80%. Merge blocked."
+            exit 1
+          fi
           exit 0
         env:
           # Ensure no accidental real API calls

@@ -1,0 +1,17 @@
+fixture_id: patient_007_yyyymmdd_date
+description: Patient with birth date in HL7v2-style YYYYMMDD format (not MM/DD/YYYY)
+target_profile: http://hl7.org/fhir/us/core/StructureDefinition/us-core-patient
+target_resource_type: Patient
+fhir_version: 4.0.1
+source_format: csv
+difficulty: easy
+tags:
+  - patient
+  - us-core
+  - date-normalization
+expected_outcome: pass
+max_iterations: 2
+notes: |
+  BIRTH_DATE is YYYYMMDD (e.g. 19551020). Agent must normalise to FHIR YYYY-MM-DD.
+  This format is common in systems that export data from HL7v2 databases.
+  SEX_CODE F -> gender female.

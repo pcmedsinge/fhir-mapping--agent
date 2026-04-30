@@ -1,0 +1,12 @@
+{
+  "encounter_id": "ENC-2026-001",
+  "patient_mrn": "MRN-12345",
+  "encounter_type": "outpatient consultation",
+  "encounter_type_snomed": "11429006",
+  "start_datetime": "2026-04-10T09:00:00Z",
+  "end_datetime": "2026-04-10T10:30:00Z",
+  "department": "Endocrinology",
+  "encounter_class": "AMB",
+  "status": "finished",
+  "provider_npi": "1234567890"
+}

@@ -1,0 +1,25 @@
+fixture_id: encounter_001_outpatient
+description: Finished outpatient (ambulatory) encounter with period, class, type, and provider
+target_profile: http://hl7.org/fhir/us/core/StructureDefinition/us-core-encounter
+target_resource_type: Encounter
+fhir_version: 4.0.1
+source_format: json
+difficulty: medium
+tags:
+  - encounter
+  - us-core
+  - outpatient
+expected_outcome: pass
+max_iterations: 3
+notes: |
+  Encounter resource tests:
+  - class: AMB (ambulatory) from v3-ActCode
+    IMPORTANT: class is a Coding (not CodeableConcept) in Encounter R4
+    system: http://terminology.hl7.org/CodeSystem/v3-ActCode
+  - type[]: SNOMED 11429006 (Consultation) wrapped in CodeableConcept
+  - period.start and period.end from start_datetime/end_datetime
+  - status: finished
+  - participant with NPI identifier (optional but tests requester mapping)
+
+  Common mistake: using CodeableConcept for class instead of bare Coding.
+  Encounter.class in FHIR R4 is Coding, not CodeableConcept.

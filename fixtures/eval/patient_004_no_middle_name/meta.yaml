@@ -1,0 +1,17 @@
+fixture_id: patient_004_no_middle_name
+description: Patient with first + last name only; no middle name in source
+target_profile: http://hl7.org/fhir/us/core/StructureDefinition/us-core-patient
+target_resource_type: Patient
+fhir_version: 4.0.1
+source_format: csv
+difficulty: easy
+tags:
+  - patient
+  - us-core
+  - happy-path
+expected_outcome: pass
+max_iterations: 2
+notes: |
+  Validates that the agent does not add an empty string to name.given[] when
+  there is no middle name in the source. given[] should have exactly 1 element.
+  Date format MM/DD/YYYY -> YYYY-MM-DD. Gender M -> male.

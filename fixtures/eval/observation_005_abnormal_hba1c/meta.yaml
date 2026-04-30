@@ -1,0 +1,24 @@
+fixture_id: observation_005_abnormal_hba1c
+description: HbA1c result of 9.2% with an abnormal HIGH interpretation flag
+target_profile: http://hl7.org/fhir/us/core/StructureDefinition/us-core-observation-lab
+target_resource_type: Observation
+fhir_version: 4.0.1
+source_format: csv
+difficulty: medium
+tags:
+  - observation
+  - lab
+  - us-core
+  - loinc
+  - interpretation
+  - abnormal
+expected_outcome: pass
+max_iterations: 3
+notes: |
+  Extends observation_001 by adding an interpretation flag. Tests:
+  - ABNORMAL_FLAG "H" -> interpretation coding from
+    http://terminology.hl7.org/CodeSystem/v3-ObservationInterpretation
+    (code "H", display "High")
+  - interpretation is an array in FHIR (even for single values)
+  - Value 9.2 as number (not string)
+  - Reference range included for context

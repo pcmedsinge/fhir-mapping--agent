@@ -1,0 +1,48 @@
+{
+  "resourceType": "Patient",
+  "id": "patient-005",
+  "meta": {
+    "profile": [
+      "http://hl7.org/fhir/us/core/StructureDefinition/us-core-patient"
+    ]
+  },
+  "identifier": [
+    {
+      "use": "usual",
+      "type": {
+        "coding": [
+          {
+            "system": "http://terminology.hl7.org/CodeSystem/v2-0203",
+            "code": "MR",
+            "display": "Medical Record Number"
+          }
+        ]
+      },
+      "system": "http://hospital-x.org/mrn",
+      "value": "MRN-77654"
+    }
+  ],
+  "name": [
+    {
+      "use": "official",
+      "family": "Chen",
+      "given": [
+        "Wei",
+        "Li"
+      ]
+    }
+  ],
+  "telecom": [
+    {
+      "system": "phone",
+      "value": "555-0234",
+      "use": "home"
+    },
+    {
+      "system": "email",
+      "value": "wei.chen@example.com"
+    }
+  ],
+  "gender": "male",
+  "birthDate": "1990-07-04"
+}

@@ -1,0 +1,21 @@
+fixture_id: condition_002_hypertension
+description: Active essential hypertension with SNOMED and ICD-10 codes, onset date
+target_profile: http://hl7.org/fhir/us/core/StructureDefinition/us-core-condition-problems-health-concerns
+target_resource_type: Condition
+fhir_version: 4.0.1
+source_format: json
+difficulty: medium
+tags:
+  - condition
+  - us-core
+  - snomed
+  - icd10
+  - hypertension
+expected_outcome: pass
+max_iterations: 3
+notes: |
+  Second most common diagnosis in primary care. Tests:
+  - SNOMED 59621000 (Essential hypertension)
+  - ICD-10-CM I10 (Essential (primary) hypertension)
+  - onsetDateTime (ISO date, no time component)
+  - No recordedDate in source — agent should omit it (not hallucinate)

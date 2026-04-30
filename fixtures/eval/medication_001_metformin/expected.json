@@ -1,0 +1,64 @@
+{
+  "resourceType": "MedicationRequest",
+  "id": "medication-001",
+  "meta": {
+    "profile": [
+      "http://hl7.org/fhir/us/core/StructureDefinition/us-core-medicationrequest"
+    ]
+  },
+  "status": "active",
+  "intent": "order",
+  "medicationCodeableConcept": {
+    "coding": [
+      {
+        "system": "http://www.nlm.nih.gov/research/umls/rxnorm",
+        "code": "860975",
+        "display": "metformin HCl 1000 MG Oral Tablet"
+      }
+    ],
+    "text": "Metformin 1000 mg"
+  },
+  "subject": {
+    "identifier": {
+      "system": "http://hospital-x.org/mrn",
+      "value": "MRN-12345"
+    }
+  },
+  "authoredOn": "2026-01-10",
+  "requester": {
+    "identifier": {
+      "system": "http://hl7.org/fhir/sid/us-npi",
+      "value": "1234567890"
+    }
+  },
+  "dosageInstruction": [
+    {
+      "route": {
+        "coding": [
+          {
+            "system": "http://snomed.info/sct",
+            "code": "26643006",
+            "display": "Oral route"
+          }
+        ]
+      },
+      "timing": {
+        "repeat": {
+          "frequency": 2,
+          "period": 1,
+          "periodUnit": "d"
+        }
+      },
+      "doseAndRate": [
+        {
+          "doseQuantity": {
+            "value": 1000,
+            "unit": "mg",
+            "system": "http://unitsofmeasure.org",
+            "code": "mg"
+          }
+        }
+      ]
+    }
+  ]
+}

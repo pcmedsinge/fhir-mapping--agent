@@ -1,0 +1,21 @@
+fixture_id: observation_004_bmi
+description: Body Mass Index vital sign observation (LOINC 39156-5, kg/m2)
+target_profile: http://hl7.org/fhir/us/core/StructureDefinition/us-core-bmi
+target_resource_type: Observation
+fhir_version: 4.0.1
+source_format: csv
+difficulty: medium
+tags:
+  - observation
+  - vital-signs
+  - us-core
+  - bmi
+expected_outcome: pass
+max_iterations: 2
+notes: |
+  BMI is routinely captured at every encounter. Tests:
+  - LOINC 39156-5 (Body mass index [Ratio])
+  - UCUM kg/m2 (written as kg/m2 in source, maps to "kg/m2" UCUM code)
+  - category: vital-signs
+  - No reference range needed for BMI (BMI interpretation is clinical, not absolute)
+  - String "27.3" -> number 27.3 (decimal precision preserved)

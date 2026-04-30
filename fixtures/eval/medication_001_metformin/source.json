@@ -1,0 +1,11 @@
+{
+  "patient_mrn": "MRN-12345",
+  "drug_name": "Metformin",
+  "rxnorm_code": "860975",
+  "strength": "1000 mg",
+  "route": "oral",
+  "frequency": "twice daily",
+  "status": "active",
+  "prescribe_date": "2026-01-10",
+  "prescriber_npi": "1234567890"
+}

@@ -1,0 +1,9 @@
+{
+  "VISIT_ID": "VIS-2026-001",
+  "MRN": "MRN-12345",
+  "DATE": "2026-04-10T09:00:00Z",
+  "BMI_VALUE": "27.3",
+  "BMI_LOINC": "39156-5",
+  "BMI_UNIT": "kg/m2",
+  "STATUS": "final"
+}
