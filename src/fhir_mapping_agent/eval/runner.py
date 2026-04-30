@@ -80,6 +80,9 @@ async def _validate_gold_standards(fixtures: list[Fixture]) -> list[str]:
     return errors
 
 
+_FIXTURE_TIMEOUT_S = 120  # per-fixture wall-clock timeout; prevents LLM stalls
+
+
 async def _run_one(
     fixture: Fixture,
     judge: LLMJudge | None,
@@ -94,14 +97,17 @@ async def _run_one(
     validation_dict: dict[str, Any] | None = None
 
     try:
-        final_state = await run_mapping(
-            source_format=fixture.meta.source_format,  # type: ignore[arg-type]
-            source_payload=fixture.source,
-            target_profile=fixture.meta.target_profile,
-            target_resource_type=fixture.meta.target_resource_type,
-            fhir_version=fixture.meta.fhir_version,
-            max_iterations=fixture.meta.max_iterations,
-            llm=llm,
+        final_state = await asyncio.wait_for(
+            run_mapping(
+                source_format=fixture.meta.source_format,  # type: ignore[arg-type]
+                source_payload=fixture.source,
+                target_profile=fixture.meta.target_profile,
+                target_resource_type=fixture.meta.target_resource_type,
+                fhir_version=fixture.meta.fhir_version,
+                max_iterations=fixture.meta.max_iterations,
+                llm=llm,
+            ),
+            timeout=_FIXTURE_TIMEOUT_S,
         )
         actual = final_state.get("transformed_resource") or {}
         iterations = int(final_state.get("iteration", 0))
@@ -111,6 +117,13 @@ async def _run_one(
             is_conformant = bool(validation_report.is_conformant)
         if final_state.get("error"):
             error = str(final_state["error"])
+    except asyncio.TimeoutError:
+        log.warning(
+            "fixture_timeout",
+            fixture_id=fixture.meta.fixture_id,
+            timeout_s=_FIXTURE_TIMEOUT_S,
+        )
+        error = f"timed out after {_FIXTURE_TIMEOUT_S}s"
     except Exception as exc:  # eval must not abort on a single fixture failure
         log.exception("fixture_run_failed", fixture_id=fixture.meta.fixture_id)
         error = f"agent crashed: {exc}"
@@ -149,6 +162,7 @@ async def run_eval(
     skip_fixture_validation: bool = False,
     judge: LLMJudge | None = None,
     llm: LLMClient | None = None,
+    output_path: Path | None = None,
 ) -> EvalSummary:
     """Programmatic entry point. Returns an EvalSummary; does not exit the process.
 
@@ -185,6 +199,12 @@ async def run_eval(
             sem=round(result.semantic_judge, 2),
         )
         results.append(result)
+        # Incremental write: persist after every fixture so a kill/crash
+        # doesn't lose completed results.
+        if output_path is not None:
+            partial_summary = EvalSummary.from_results(results, threshold)
+            _, json_dict = render_results(partial_summary)
+            output_path.write_text(json.dumps(json_dict, indent=2), encoding="utf-8")
 
     return EvalSummary.from_results(results, threshold)
 
@@ -210,6 +230,7 @@ def main(argv: list[str] | None = None) -> int:
                 tag_filter=args.tags,
                 use_llm_judge=not args.no_llm_judge,
                 skip_fixture_validation=args.skip_fixture_validation,
+                output_path=args.output,
             )
         )
     except PreFlightError as exc:

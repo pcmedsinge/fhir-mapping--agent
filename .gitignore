@@ -37,4 +37,4 @@ runs/
 logs/
 *.log
 fixtures/generated/
-eval-reports/
+# eval-reports/ — committed intentionally; removed from gitignore
