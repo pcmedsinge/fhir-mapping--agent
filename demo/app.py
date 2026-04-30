@@ -84,35 +84,21 @@ st.set_page_config(
 st.markdown(
     """
     <style>
-      /* ── Outer container — give title room to breathe ── */
+      /* ── Outer container — clear Streamlit toolbar (≈3.75rem) + sidebar button ── */
       .block-container {
-        padding-top: 2rem !important;
+        padding-top: 4rem !important;
         padding-bottom: 0.5rem !important;
-        overflow: visible !important;
+        padding-left: 3rem !important;
       }
-      /* ── Title div (not h1 — avoids Streamlit h1 CSS override) ── */
-      .app-title {
+      /* ── Title text ── */
+      .app-title-text {
         font-size: 1.75rem;
         font-weight: 700;
-        line-height: 1.2;
-        margin: 0 0 0.5rem 0;
-        display: flex;
-        flex-wrap: wrap;
-        align-items: center;
-        gap: 0.5rem 0.8rem;
-      }
-      .app-title .sub  { font-size: 0.82rem; color: #888; font-weight: 400; }
-      .app-title .badge {
-        margin-left: auto;
-        font-size: 0.82rem;
-        background: #1a4a1a;
-        color: #5dbb5d;
-        border: 1px solid #2d7a2d;
-        border-radius: 6px;
-        padding: 3px 12px;
-        font-weight: 500;
+        line-height: 1.3;
+        margin: 0;
         white-space: nowrap;
       }
+      .app-title-sub { font-size: 0.85rem; color: #888; font-weight: 400; margin-left: 0.5rem; }
       /* ── Example picker label ── */
       .picker-label {
         font-size: 0.8rem;
@@ -194,16 +180,17 @@ if not _check_health():
     )
     st.stop()
 
-# ── Title — plain <div>, never clipped by Streamlit h1 CSS ───────────────────
+# ── Title row — native columns, no flex tricks ───────────────────────────────
 
-st.markdown(
-    "<div class='app-title'>"
-    "🏥 FHIR Mapping Agent"
-    "<span class='sub'>— Live Demo</span>"
-    "<span class='badge'>🟢 API online</span>"
-    "</div>",
-    unsafe_allow_html=True,
-)
+title_col, badge_col = st.columns([9, 2])
+with title_col:
+    st.markdown(
+        "<div class='app-title-text'>🏥 FHIR Mapping Agent"
+        "<span class='app-title-sub'>— Live Demo</span></div>",
+        unsafe_allow_html=True,
+    )
+with badge_col:
+    st.success("🟢 API online", icon=None)
 
 # ── Example picker — labelled so users know what it does ─────────────────────
 
