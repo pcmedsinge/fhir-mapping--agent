@@ -156,72 +156,72 @@ st.markdown(
 # ── Sidebar — rich reference, collapsed by default ────────────────────────────
 
 with st.sidebar:
+    # ── Compact header ────────────────────────────────────────────────────────
     st.markdown(
-        "<div style='text-align:center;padding:0.6rem 0 0.4rem 0'>"
-        "<div style='font-size:2rem'>🏥</div>"
-        "<div style='font-size:1.1rem;font-weight:700;margin:4px 0 2px 0'>FHIR Mapping Agent</div>"
-        "<div style='font-size:0.78rem;color:#888'>Autonomous AI agent · any healthcare format → FHIR R4</div>"
+        "<div style='text-align:center;padding:0.5rem 0 0.3rem 0'>"
+        "<div style='font-size:1.6rem;line-height:1'>🏥</div>"
+        "<div style='font-size:1.0rem;font-weight:700;margin:4px 0 2px 0'>FHIR Mapping Agent</div>"
+        "<div style='font-size:0.75rem;color:#888'>Any healthcare format → FHIR R4</div>"
         "</div>",
         unsafe_allow_html=True,
     )
     st.divider()
-    st.markdown("##### What it does")
+
+    # ── 6-step pipeline — compact 2-col grid, no per-step prose ──────────────
     st.markdown(
-        "<div style='font-size:0.83rem;line-height:1.6;color:#ccc'>"
-        "Takes <b>raw healthcare data</b> in any format and autonomously converts it to a "
-        "valid <b>FHIR R4 resource</b> — field renaming, date normalisation, code mapping, "
-        "and custom extensions for unmapped fields."
-        "</div>",
+        "<div style='font-size:0.78rem;font-weight:600;color:#aaa;"
+        "letter-spacing:0.05em;text-transform:uppercase;margin-bottom:6px'>How it works</div>",
         unsafe_allow_html=True,
     )
-    st.divider()
-    st.markdown("##### How the agent works")
     _sb_steps = [
-        ("🔍", "Analyse",         "Detects format (CSV / JSON / HL7v2),\nextracts all fields + sample values"),
-        ("📐", "Propose mapping", "Plans FHIR target fields, flags codes\nthat need LOINC / SNOMED lookup"),
-        ("💻", "Generate code",   "Writes a Python transform function\ntailored to this exact payload"),
-        ("▶",  "Run in sandbox",  "Executes the code in an isolated\nsandbox — no untrusted eval()"),
-        ("✅", "Validate",        "Checks the output against the FHIR\nUS Core profile structure"),
-        ("🔄", "Reflect & retry", "If validation fails, reviews errors\nand re-generates — up to 3×"),
+        ("🔍", "Analyse"),
+        ("📐", "Propose"),
+        ("💻", "Generate"),
+        ("▶",  "Sandbox"),
+        ("✅", "Validate"),
+        ("🔄", "Reflect"),
     ]
-    sb_html = ""
-    for i, (icon, label, desc) in enumerate(_sb_steps):
-        connector = (
-            "<div style='margin:0 0 0 19px;font-size:0.7rem;color:#444;line-height:0.9'>│</div>"
-            if i < len(_sb_steps) - 1 else ""
-        )
-        sb_html += (
-            f"<div style='display:flex;gap:10px;align-items:flex-start;margin:2px 0'>"
-            f"<div style='min-width:28px;height:28px;border-radius:50%;background:#1e3a5f;"
-            f"display:flex;align-items:center;justify-content:center;font-size:0.9rem;flex-shrink:0'>{icon}</div>"
-            f"<div style='padding-top:3px'>"
-            f"<div style='font-size:0.85rem;font-weight:600;color:#e0e0e0'>{label}</div>"
-            f"<div style='font-size:0.76rem;color:#888;white-space:pre-line'>{desc}</div>"
-            f"</div></div>{connector}"
-        )
-    st.markdown(sb_html, unsafe_allow_html=True)
+    # Render as a tight 2-column table so all 6 steps fit in one glance
+    grid_html = (
+        "<table style='width:100%;border-collapse:collapse;color:#ccc'><tbody>"
+    )
+    for i in range(0, len(_sb_steps), 2):
+        pair = _sb_steps[i:i+2]
+        grid_html += "<tr>"
+        for icon, label in pair:
+            grid_html += (
+                f"<td style='padding:5px 4px;font-size:0.83rem;vertical-align:middle'>"
+                f"<span style='background:#1e3a5f;border-radius:4px;"
+                f"padding:2px 6px;margin-right:6px'>{icon}</span>{label}</td>"
+            )
+        grid_html += "</tr>"
+    grid_html += "</tbody></table>"
+    st.markdown(grid_html, unsafe_allow_html=True)
     st.divider()
-    st.markdown("##### Supported input formats")
+
+    # ── Formats — one line each ───────────────────────────────────────────────
     st.markdown(
-        "<div style='display:flex;flex-direction:column;gap:6px;font-size:0.82rem'>"
-        "<div style='background:#1a1a2e;border-left:3px solid #4a9eff;padding:5px 8px;border-radius:0 4px 4px 0'>"
-        "<b>CSV / EHR export</b> — column headers mapped to FHIR fields</div>"
-        "<div style='background:#1a1a2e;border-left:3px solid #9b59b6;padding:5px 8px;border-radius:0 4px 4px 0'>"
-        "<b>JSON</b> — flat or nested objects, any key names</div>"
-        "<div style='background:#1a1a2e;border-left:3px solid #e67e22;padding:5px 8px;border-radius:0 4px 4px 0'>"
-        "<b>HL7v2</b> — pipe-delimited MSH / PID / OBX segments</div>"
+        "<div style='font-size:0.78rem;font-weight:600;color:#aaa;"
+        "letter-spacing:0.05em;text-transform:uppercase;margin-bottom:6px'>Input formats</div>"
+        "<div style='font-size:0.82rem;color:#ccc;line-height:1.9'>"
+        "<span style='color:#4a9eff'>●</span> CSV / EHR export&nbsp;&nbsp;"
+        "<span style='color:#9b59b6'>●</span> JSON&nbsp;&nbsp;"
+        "<span style='color:#e67e22'>●</span> HL7v2 pipe-delimited"
         "</div>",
         unsafe_allow_html=True,
     )
     st.divider()
-    st.markdown("##### Tech stack")
+
+    # ── Tech badges ───────────────────────────────────────────────────────────
     st.markdown(
+        "<div style='font-size:0.78rem;font-weight:600;color:#aaa;"
+        "letter-spacing:0.05em;text-transform:uppercase;margin-bottom:6px'>Stack</div>"
         "<div style='font-size:0.8rem;display:flex;flex-wrap:wrap;gap:5px'>"
-        "<span style='background:#0e3a5c;color:#7ec8e3;padding:3px 8px;border-radius:12px'>GPT-4o-mini</span>"
-        "<span style='background:#2d2d0e;color:#c8c87e;padding:3px 8px;border-radius:12px'>LangGraph</span>"
-        "<span style='background:#0e3a1a;color:#7ec87e;padding:3px 8px;border-radius:12px'>FastAPI</span>"
-        "<span style='background:#3a0e2d;color:#c87ebc;padding:3px 8px;border-radius:12px'>Pydantic</span>"
-        "<span style='background:#1a1a1a;color:#aaa;padding:3px 8px;border-radius:12px'>FHIR R4</span>"
+        "<span style='background:#0e3a5c;color:#7ec8e3;padding:2px 8px;border-radius:10px'>GPT-4o-mini</span>"
+        "<span style='background:#2d2d0e;color:#c8c87e;padding:2px 8px;border-radius:10px'>LangGraph</span>"
+        "<span style='background:#0e3a1a;color:#7ec87e;padding:2px 8px;border-radius:10px'>FastAPI</span>"
+        "<span style='background:#3a0e2d;color:#c87ebc;padding:2px 8px;border-radius:10px'>Pydantic</span>"
+        "<span style='background:#1a1a1a;color:#aaa;padding:2px 8px;border-radius:10px'>FHIR R4</span>"
         "</div>",
         unsafe_allow_html=True,
     )
