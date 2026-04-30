@@ -78,7 +78,7 @@ st.set_page_config(
     page_title="FHIR Mapping Agent",
     page_icon="🏥",
     layout="wide",
-    initial_sidebar_state="collapsed",
+    initial_sidebar_state="expanded",
 )
 
 st.markdown(
@@ -152,13 +152,102 @@ st.markdown(
 # ── Sidebar ───────────────────────────────────────────────────────────────────
 
 with st.sidebar:
-    st.markdown("### 🏥 FHIR Mapping Agent")
-    st.caption("Autonomous LLM agent — any healthcare format → FHIR R4")
     st.markdown(
-        "**Pipeline:** Analyse → Propose → Generate code → "
-        "Execute in sandbox → Validate → Reflect & retry\n\n"
-        "**Formats:** CSV, JSON, HL7v2\n\n"
-        "**Powered by:** GPT-4o-mini · LangGraph · FastAPI"
+        """
+        <div style='text-align:center;padding:0.6rem 0 0.4rem 0'>
+          <div style='font-size:2rem'>🏥</div>
+          <div style='font-size:1.1rem;font-weight:700;margin:4px 0 2px 0'>FHIR Mapping Agent</div>
+          <div style='font-size:0.78rem;color:#888'>Autonomous AI agent · any healthcare format → FHIR R4</div>
+        </div>
+        """,
+        unsafe_allow_html=True,
+    )
+
+    st.divider()
+
+    # ── What it does ──────────────────────────────────────────────────────────
+    st.markdown("##### What it does")
+    st.markdown(
+        """
+        <div style='font-size:0.83rem;line-height:1.6;color:#ccc'>
+        Takes <b>raw healthcare data</b> in any format and autonomously converts it to a
+        valid <b>FHIR R4 resource</b> — including field renaming, date normalisation,
+        code mapping, and custom extensions for unmapped fields.
+        </div>
+        """,
+        unsafe_allow_html=True,
+    )
+
+    st.divider()
+
+    # ── Pipeline diagram ──────────────────────────────────────────────────────
+    st.markdown("##### How the agent works")
+
+    SIDEBAR_STEPS = [
+        ("🔍", "Analyse",        "Detects format (CSV / JSON / HL7v2),\nextracts all fields + sample values"),
+        ("📐", "Propose mapping","Plans FHIR target fields, flags codes\nthat need LOINC / SNOMED lookup"),
+        ("💻", "Generate code",  "Writes a Python transform function\ntailored to this exact payload"),
+        ("▶",  "Run in sandbox", "Executes the code in an isolated\nsandbox — no untrusted eval()"),
+        ("✅", "Validate",       "Checks the output against the FHIR\nUS Core profile structure"),
+        ("🔄", "Reflect & retry","If validation fails, reviews errors\nand re-generates — up to 3×"),
+    ]
+
+    pipeline_html = ""
+    for i, (icon, label, desc) in enumerate(SIDEBAR_STEPS):
+        connector = (
+            "<div style='margin:0 0 0 19px;font-size:0.7rem;color:#444;line-height:0.9'>│</div>"
+            if i < len(SIDEBAR_STEPS) - 1 else ""
+        )
+        pipeline_html += f"""
+        <div style='display:flex;gap:10px;align-items:flex-start;margin:2px 0'>
+          <div style='min-width:28px;height:28px;border-radius:50%;background:#1e3a5f;
+                      display:flex;align-items:center;justify-content:center;
+                      font-size:0.9rem;flex-shrink:0'>{icon}</div>
+          <div style='padding-top:3px'>
+            <div style='font-size:0.85rem;font-weight:600;color:#e0e0e0'>{label}</div>
+            <div style='font-size:0.76rem;color:#888;white-space:pre-line'>{desc}</div>
+          </div>
+        </div>
+        {connector}
+        """
+    st.markdown(pipeline_html, unsafe_allow_html=True)
+
+    st.divider()
+
+    # ── Formats ───────────────────────────────────────────────────────────────
+    st.markdown("##### Supported input formats")
+    st.markdown(
+        """
+        <div style='display:flex;flex-direction:column;gap:6px;font-size:0.82rem'>
+          <div style='background:#1a1a2e;border-left:3px solid #4a9eff;padding:5px 8px;border-radius:0 4px 4px 0'>
+            <b>CSV / EHR export</b> — column headers mapped to FHIR fields
+          </div>
+          <div style='background:#1a1a2e;border-left:3px solid #9b59b6;padding:5px 8px;border-radius:0 4px 4px 0'>
+            <b>JSON</b> — flat or nested objects, any key names
+          </div>
+          <div style='background:#1a1a2e;border-left:3px solid #e67e22;padding:5px 8px;border-radius:0 4px 4px 0'>
+            <b>HL7v2</b> — pipe-delimited MSH / PID / OBX segments
+          </div>
+        </div>
+        """,
+        unsafe_allow_html=True,
+    )
+
+    st.divider()
+
+    # ── Tech stack ────────────────────────────────────────────────────────────
+    st.markdown("##### Tech stack")
+    st.markdown(
+        """
+        <div style='font-size:0.8rem;display:flex;flex-wrap:wrap;gap:5px'>
+          <span style='background:#0e3a5c;color:#7ec8e3;padding:3px 8px;border-radius:12px'>GPT-4o-mini</span>
+          <span style='background:#2d2d0e;color:#c8c87e;padding:3px 8px;border-radius:12px'>LangGraph</span>
+          <span style='background:#0e3a1a;color:#7ec87e;padding:3px 8px;border-radius:12px'>FastAPI</span>
+          <span style='background:#3a0e2d;color:#c87ebc;padding:3px 8px;border-radius:12px'>Pydantic</span>
+          <span style='background:#1a1a1a;color:#aaa;padding:3px 8px;border-radius:12px'>FHIR R4</span>
+        </div>
+        """,
+        unsafe_allow_html=True,
     )
 
 # ── Health check ──────────────────────────────────────────────────────────────
