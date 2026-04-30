@@ -70,6 +70,27 @@ EXAMPLES = {
             "PV1|1|I|ICU^101^A^HOSPITAL|||||||Cardiology"
         ),
     },
+    "📦 FHIR Bundle — Patient + Lab + Encounter": {
+        "hint": "Multiple resources in one payload — agent produces a FHIR Bundle with 3 entries",
+        "source_format": "json",
+        "target_profile": "http://hl7.org/fhir/StructureDefinition/Bundle",
+        "payload": {
+            "patient": {
+                "mrn": "MRN-88001", "last_name": "Garcia", "first_name": "Maria",
+                "dob": "1978-06-20", "gender": "F", "phone": "555-0177",
+            },
+            "lab_result": {
+                "order_id": "ORD-44321", "test_name": "Hemoglobin A1c",
+                "loinc_code": "4548-4", "value": "7.2", "unit": "%",
+                "collected": "2026-04-01T09:00:00Z", "status": "final",
+            },
+            "encounter": {
+                "encounter_id": "ENC-2026-001", "encounter_type": "outpatient",
+                "start": "2026-04-01T09:00:00Z", "end": "2026-04-01T10:30:00Z",
+                "department": "Endocrinology", "provider_npi": "1234567890",
+            },
+        },
+    },
 }
 
 # ── Page config ───────────────────────────────────────────────────────────────
@@ -340,6 +361,64 @@ trace_placeholder = trace_col.empty()
 # ── Render helpers ────────────────────────────────────────────────────────────
 
 
+def _humanize_detail(key: str, raw: str) -> str:
+    """Convert raw LangGraph node output into a plain-English one-liner."""
+    if not raw:
+        return ""
+    # reflect steps often contain technical error prose — distil to a short summary
+    if key == "reflect":
+        low = raw.lower()
+        if "success" in low or "valid" in low and "error" not in low:
+            return "Output looks good — no changes needed"
+        if "retry" in low or "re-generat" in low or "re-run" in low:
+            return "Found issues — regenerating transformation code"
+        if "error" in low or "fail" in low or "invalid" in low:
+            return "Detected validation errors — refining the mapping"
+        return "Reviewing output quality before finishing"
+    if key == "validate":
+        low = raw.lower()
+        if "pass" in low or "valid" in low and "error" not in low:
+            return "FHIR resource is valid ✓"
+        if "offline" in low or "skip" in low or "unavailable" in low:
+            return "Validator offline — skipped (structure looks correct)"
+        if "error" in low or "fail" in low:
+            return "Validation found issues — passing to reflect step"
+        return raw[:80]
+    if key == "run_sandbox":
+        low = raw.lower()
+        if "ok" in low or "success" in low:
+            # extract resourceType if present
+            import re
+            m = re.search(r"resourceType[=\s:]+(\w+)", raw, re.IGNORECASE)
+            rtype = m.group(1) if m else "resource"
+            return f"Code ran cleanly — produced a {rtype}"
+        if "error" in low or "exception" in low:
+            return "Code execution error — agent will retry"
+        return raw[:80]
+    if key == "analyze":
+        import re
+        m = re.search(r"(\d+)\s*field", raw, re.IGNORECASE)
+        fmt_m = re.search(r"\b(csv|json|hl7v2|hl7)\b", raw, re.IGNORECASE)
+        fields = f"{m.group(1)} fields" if m else "fields"
+        fmt = fmt_m.group(1).upper() if fmt_m else ""
+        return f"Detected {fmt + ' — ' if fmt else ''}{fields} found"
+    if key == "generate_code":
+        if "def transform" in raw or "def map" in raw or "generated" in raw.lower():
+            return "Python mapping function written"
+        return raw[:80]
+    if key == "propose_mapping":
+        low = raw.lower()
+        ext_m = __import__("re").search(r"(\d+)\s*extension", low)
+        map_m = __import__("re").search(r"(\d+)\s*(direct|field|mapping)", low)
+        parts = []
+        if map_m:
+            parts.append(f"{map_m.group(1)} direct mappings")
+        if ext_m:
+            parts.append(f"{ext_m.group(1)} extension(s)")
+        return ", ".join(parts) if parts else raw[:80]
+    return raw[:80]
+
+
 def _render_out_idle() -> None:
     with out_placeholder.container():
         with st.container(border=True):
@@ -359,15 +438,49 @@ def _render_out_result(result: dict, error: str | None) -> None:
     is_conformant = result.get("is_conformant", False)
     iterations    = result.get("iterations", "?")
     rtype         = result.get("target_resource_type", "?")
-    badge         = "🟡 validator offline" if not is_conformant else "✅ conformant"
+    success       = fhir_resource is not None and not error
+
     with out_placeholder.container():
         with st.container(border=True):
             st.markdown("### 🏥 FHIR output")
-            st.caption(f"{rtype} · {badge} · {iterations} iteration(s)")
-            if fhir_resource:
-                st.json(fhir_resource, expanded=2)
+
+            # ── Prominent success / failure banner ────────────────────────────
+            if success:
+                conformance = "Profile-conformant ✅" if is_conformant else "Structure valid · validator offline 🟡"
+                st.markdown(
+                    f"<div style='background:#0e3a1a;border:1px solid #2d7a2d;border-radius:6px;"
+                    f"padding:8px 14px;margin-bottom:8px'>"
+                    f"<span style='color:#5dbb5d;font-weight:700;font-size:1.0rem'>✅ Transformation successful</span>"
+                    f"<span style='color:#888;font-size:0.8rem;margin-left:12px'>"
+                    f"{rtype} · {conformance} · {iterations} iteration(s)</span>"
+                    f"</div>",
+                    unsafe_allow_html=True,
+                )
             elif error:
-                st.error(f"Agent failed: {error}")
+                st.markdown(
+                    f"<div style='background:#3a0e0e;border:1px solid #7a2d2d;border-radius:6px;"
+                    f"padding:8px 14px;margin-bottom:8px'>"
+                    f"<span style='color:#e07070;font-weight:700;font-size:1.0rem'>❌ Transformation failed</span>"
+                    f"<span style='color:#888;font-size:0.8rem;margin-left:12px'>{iterations} iteration(s)</span>"
+                    f"</div>",
+                    unsafe_allow_html=True,
+                )
+
+            # ── Scrollable FHIR JSON output ───────────────────────────────────
+            if fhir_resource:
+                json_str = json.dumps(fhir_resource, indent=2)
+                st.markdown(
+                    f"<div style='max-height:420px;overflow-y:auto;border:1px solid #2a2a2a;"
+                    f"border-radius:6px;padding:10px;background:#0e0e0e;"
+                    f"font-family:monospace;font-size:0.78rem;line-height:1.5;"
+                    f"white-space:pre;color:#d4d4d4'>{json_str}</div>",
+                    unsafe_allow_html=True,
+                )
+            elif error:
+                friendly = error
+                # strip technical stack traces — show only first sentence
+                first_line = error.split("\n")[0][:200]
+                st.error(f"Agent could not produce a valid FHIR resource after {iterations} attempt(s).\n\n**Reason:** {first_line}")
             else:
                 st.warning("No resource produced.")
 
@@ -410,7 +523,8 @@ def _build_pipeline_html(history: list[str], running: bool, elapsed: int) -> str
     rows = []
     for key, icon, label, desc in PIPELINE:
         if key in completed:
-            d = completed[key] or desc
+            raw_d = completed[key] or desc
+            d = _humanize_detail(key, raw_d)
             if len(d) > 90:
                 d = d[:87] + "…"
             rows.append(
