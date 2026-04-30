@@ -257,28 +257,6 @@ with title_col:
 with badge_col:
     st.success("🟢 API online", icon=None)
 
-# ── "How it works" inline expander — visible without sidebar ─────────────────
-
-with st.expander("ℹ️ How it works — 6-step AI pipeline", expanded=False):
-    hw_col1, hw_col2 = st.columns(2)
-    with hw_col1:
-        st.markdown(
-            "The agent runs a **LangGraph state machine** — each node does one focused task:\n\n"
-            "| Step | What happens |\n|---|---|\n"
-            "| 🔍 Analyse | Detects format, extracts every field + sample value |\n"
-            "| 📐 Propose | Plans which source field maps to which FHIR element |\n"
-            "| 💻 Generate | Writes a Python transform tailored to this payload |\n"
-        )
-    with hw_col2:
-        st.markdown(
-            "| Step | What happens |\n|---|---|\n"
-            "| ▶ Sandbox | Runs the code in isolation — no `eval()`, no network |\n"
-            "| ✅ Validate | Checks the FHIR output against the US Core profile |\n"
-            "| 🔄 Reflect | If it fails, re-reads the error and retries (up to 3×) |\n\n"
-            "**Formats in:** CSV, JSON, HL7v2 pipe-delimited &nbsp;·&nbsp; "
-            "**Output:** FHIR R4 Patient / Observation / Bundle"
-        )
-
 # ── Step-by-step guide & example picker ──────────────────────────────────────
 
 st.markdown(
