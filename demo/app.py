@@ -7,6 +7,7 @@ Run:
 from __future__ import annotations
 
 import json
+import re
 import time
 
 import requests
@@ -14,8 +15,7 @@ import streamlit as st
 
 API_BASE = "http://localhost:8000"
 
-# ── Pipeline definition — matches LangGraph node order ───────────────────────
-# (key, icon, label, description)
+# ── Pipeline definition ───────────────────────────────────────────────────────
 PIPELINE = [
     ("analyze",         "🔍", "Analyse source",   "Detect format, extract all fields"),
     ("propose_mapping", "📐", "Propose mapping",  "Design FHIR field mappings"),
@@ -25,6 +25,7 @@ PIPELINE = [
     ("reflect",         "🔄", "Reflect & refine", "Review output, retry if needed"),
 ]
 
+# ── Examples ──────────────────────────────────────────────────────────────────
 EXAMPLES = {
     "🏥 Patient — CSV / EHR export": {
         "hint": "EHR field codes → FHIR names, date format, gender code, MRN identifier",
@@ -99,175 +100,129 @@ st.set_page_config(
     page_title="FHIR Mapping Agent",
     page_icon="🏥",
     layout="wide",
-    initial_sidebar_state="expanded",
+    initial_sidebar_state="collapsed",   # maximise main area; sidebar = reference only
 )
 
 st.markdown(
     """
     <style>
-      /* ── Outer container — clear Streamlit toolbar (≈3.75rem) + sidebar button ── */
       .block-container {
         padding-top: 4rem !important;
         padding-bottom: 0.5rem !important;
         padding-left: 3rem !important;
       }
-      /* ── Title text ── */
       .app-title-text {
-        font-size: 1.75rem;
-        font-weight: 700;
-        line-height: 1.3;
-        margin: 0;
-        white-space: nowrap;
+        font-size: 1.75rem; font-weight: 700; line-height: 1.3; margin: 0;
       }
       .app-title-sub { font-size: 0.85rem; color: #888; font-weight: 400; margin-left: 0.5rem; }
-      /* ── Example picker label ── */
-      .picker-label {
-        font-size: 0.8rem;
-        color: #999;
-        margin-bottom: 4px;
+      .step-guide {
+        font-size: 0.88rem; color: #4a9eff;
+        background: rgba(74,158,255,0.07);
+        border: 1px solid rgba(74,158,255,0.25);
+        border-radius: 6px; padding: 6px 14px; margin-bottom: 6px;
       }
-      /* ── Select box ── */
       [data-baseweb="select"] span { font-size: 1.05rem !important; }
       div[data-baseweb="select"] > div { min-height: 42px !important; align-items: center !important; }
-      /* ── Panels ── */
       h3 { font-size: 1.0rem !important; margin: 0 0 0.4rem 0 !important; }
       .stAlert { padding: 0.4rem 0.8rem !important; font-size: 0.88rem !important; }
-      .stJson  { font-size: 0.82rem !important; }
-      /* ── Pipeline step rows ── */
+      /* Pipeline step rows */
       .ps {
-        display: flex;
-        align-items: flex-start;
-        gap: 8px;
+        display: flex; align-items: flex-start; gap: 8px;
         padding: 6px 6px 6px 10px;
         border-left: 3px solid transparent;
-        margin: 3px 0;
-        font-size: 0.88rem;
-        line-height: 1.4;
+        margin: 3px 0; font-size: 0.88rem; line-height: 1.4;
         border-radius: 0 4px 4px 0;
       }
       .ps.done    { border-left-color: #2d7a2d; }
       .ps.running { border-left-color: #4a9eff; background: rgba(74,158,255,0.07); font-weight: 600; }
       .ps.waiting { border-left-color: #2a2a2a; opacity: 0.38; }
       .ps-detail  { font-size: 0.77rem; color: #888; margin-top: 1px; }
-      .ps.done  .ps-detail { color: #5dbb5d; }
-      /* ── Pulse animation for active step icon ── */
+      .ps.done .ps-detail { color: #5dbb5d; }
       @keyframes pulse-icon {
         0%   { opacity: 1;   transform: scale(1.0); }
         50%  { opacity: 0.4; transform: scale(0.85); }
         100% { opacity: 1;   transform: scale(1.0); }
       }
-      .pulse { display:inline-block; animation: pulse-icon 1.3s ease-in-out infinite; }
-      /* ── Elapsed timer ── */
+      .pulse { display: inline-block; animation: pulse-icon 1.3s ease-in-out infinite; }
       .elapsed {
-        float: right;
-        font-size: 0.75rem;
-        color: #4a9eff;
-        font-variant-numeric: tabular-nums;
-        font-weight: 400;
+        float: right; font-size: 0.75rem; color: #4a9eff;
+        font-variant-numeric: tabular-nums; font-weight: 400;
       }
     </style>
     """,
     unsafe_allow_html=True,
 )
 
-# ── Sidebar ───────────────────────────────────────────────────────────────────
+# ── Sidebar — rich reference, collapsed by default ────────────────────────────
 
 with st.sidebar:
     st.markdown(
-        """
-        <div style='text-align:center;padding:0.6rem 0 0.4rem 0'>
-          <div style='font-size:2rem'>🏥</div>
-          <div style='font-size:1.1rem;font-weight:700;margin:4px 0 2px 0'>FHIR Mapping Agent</div>
-          <div style='font-size:0.78rem;color:#888'>Autonomous AI agent · any healthcare format → FHIR R4</div>
-        </div>
-        """,
+        "<div style='text-align:center;padding:0.6rem 0 0.4rem 0'>"
+        "<div style='font-size:2rem'>🏥</div>"
+        "<div style='font-size:1.1rem;font-weight:700;margin:4px 0 2px 0'>FHIR Mapping Agent</div>"
+        "<div style='font-size:0.78rem;color:#888'>Autonomous AI agent · any healthcare format → FHIR R4</div>"
+        "</div>",
         unsafe_allow_html=True,
     )
-
     st.divider()
-
-    # ── What it does ──────────────────────────────────────────────────────────
     st.markdown("##### What it does")
     st.markdown(
-        """
-        <div style='font-size:0.83rem;line-height:1.6;color:#ccc'>
-        Takes <b>raw healthcare data</b> in any format and autonomously converts it to a
-        valid <b>FHIR R4 resource</b> — including field renaming, date normalisation,
-        code mapping, and custom extensions for unmapped fields.
-        </div>
-        """,
+        "<div style='font-size:0.83rem;line-height:1.6;color:#ccc'>"
+        "Takes <b>raw healthcare data</b> in any format and autonomously converts it to a "
+        "valid <b>FHIR R4 resource</b> — field renaming, date normalisation, code mapping, "
+        "and custom extensions for unmapped fields."
+        "</div>",
         unsafe_allow_html=True,
     )
-
     st.divider()
-
-    # ── Pipeline diagram ──────────────────────────────────────────────────────
     st.markdown("##### How the agent works")
-
-    SIDEBAR_STEPS = [
-        ("🔍", "Analyse",        "Detects format (CSV / JSON / HL7v2),\nextracts all fields + sample values"),
-        ("📐", "Propose mapping","Plans FHIR target fields, flags codes\nthat need LOINC / SNOMED lookup"),
-        ("💻", "Generate code",  "Writes a Python transform function\ntailored to this exact payload"),
-        ("▶",  "Run in sandbox", "Executes the code in an isolated\nsandbox — no untrusted eval()"),
-        ("✅", "Validate",       "Checks the output against the FHIR\nUS Core profile structure"),
-        ("🔄", "Reflect & retry","If validation fails, reviews errors\nand re-generates — up to 3×"),
+    _sb_steps = [
+        ("🔍", "Analyse",         "Detects format (CSV / JSON / HL7v2),\nextracts all fields + sample values"),
+        ("📐", "Propose mapping", "Plans FHIR target fields, flags codes\nthat need LOINC / SNOMED lookup"),
+        ("💻", "Generate code",   "Writes a Python transform function\ntailored to this exact payload"),
+        ("▶",  "Run in sandbox",  "Executes the code in an isolated\nsandbox — no untrusted eval()"),
+        ("✅", "Validate",        "Checks the output against the FHIR\nUS Core profile structure"),
+        ("🔄", "Reflect & retry", "If validation fails, reviews errors\nand re-generates — up to 3×"),
     ]
-
-    pipeline_html = ""
-    for i, (icon, label, desc) in enumerate(SIDEBAR_STEPS):
+    sb_html = ""
+    for i, (icon, label, desc) in enumerate(_sb_steps):
         connector = (
             "<div style='margin:0 0 0 19px;font-size:0.7rem;color:#444;line-height:0.9'>│</div>"
-            if i < len(SIDEBAR_STEPS) - 1 else ""
+            if i < len(_sb_steps) - 1 else ""
         )
-        pipeline_html += f"""
-        <div style='display:flex;gap:10px;align-items:flex-start;margin:2px 0'>
-          <div style='min-width:28px;height:28px;border-radius:50%;background:#1e3a5f;
-                      display:flex;align-items:center;justify-content:center;
-                      font-size:0.9rem;flex-shrink:0'>{icon}</div>
-          <div style='padding-top:3px'>
-            <div style='font-size:0.85rem;font-weight:600;color:#e0e0e0'>{label}</div>
-            <div style='font-size:0.76rem;color:#888;white-space:pre-line'>{desc}</div>
-          </div>
-        </div>
-        {connector}
-        """
-    st.markdown(pipeline_html, unsafe_allow_html=True)
-
+        sb_html += (
+            f"<div style='display:flex;gap:10px;align-items:flex-start;margin:2px 0'>"
+            f"<div style='min-width:28px;height:28px;border-radius:50%;background:#1e3a5f;"
+            f"display:flex;align-items:center;justify-content:center;font-size:0.9rem;flex-shrink:0'>{icon}</div>"
+            f"<div style='padding-top:3px'>"
+            f"<div style='font-size:0.85rem;font-weight:600;color:#e0e0e0'>{label}</div>"
+            f"<div style='font-size:0.76rem;color:#888;white-space:pre-line'>{desc}</div>"
+            f"</div></div>{connector}"
+        )
+    st.markdown(sb_html, unsafe_allow_html=True)
     st.divider()
-
-    # ── Formats ───────────────────────────────────────────────────────────────
     st.markdown("##### Supported input formats")
     st.markdown(
-        """
-        <div style='display:flex;flex-direction:column;gap:6px;font-size:0.82rem'>
-          <div style='background:#1a1a2e;border-left:3px solid #4a9eff;padding:5px 8px;border-radius:0 4px 4px 0'>
-            <b>CSV / EHR export</b> — column headers mapped to FHIR fields
-          </div>
-          <div style='background:#1a1a2e;border-left:3px solid #9b59b6;padding:5px 8px;border-radius:0 4px 4px 0'>
-            <b>JSON</b> — flat or nested objects, any key names
-          </div>
-          <div style='background:#1a1a2e;border-left:3px solid #e67e22;padding:5px 8px;border-radius:0 4px 4px 0'>
-            <b>HL7v2</b> — pipe-delimited MSH / PID / OBX segments
-          </div>
-        </div>
-        """,
+        "<div style='display:flex;flex-direction:column;gap:6px;font-size:0.82rem'>"
+        "<div style='background:#1a1a2e;border-left:3px solid #4a9eff;padding:5px 8px;border-radius:0 4px 4px 0'>"
+        "<b>CSV / EHR export</b> — column headers mapped to FHIR fields</div>"
+        "<div style='background:#1a1a2e;border-left:3px solid #9b59b6;padding:5px 8px;border-radius:0 4px 4px 0'>"
+        "<b>JSON</b> — flat or nested objects, any key names</div>"
+        "<div style='background:#1a1a2e;border-left:3px solid #e67e22;padding:5px 8px;border-radius:0 4px 4px 0'>"
+        "<b>HL7v2</b> — pipe-delimited MSH / PID / OBX segments</div>"
+        "</div>",
         unsafe_allow_html=True,
     )
-
     st.divider()
-
-    # ── Tech stack ────────────────────────────────────────────────────────────
     st.markdown("##### Tech stack")
     st.markdown(
-        """
-        <div style='font-size:0.8rem;display:flex;flex-wrap:wrap;gap:5px'>
-          <span style='background:#0e3a5c;color:#7ec8e3;padding:3px 8px;border-radius:12px'>GPT-4o-mini</span>
-          <span style='background:#2d2d0e;color:#c8c87e;padding:3px 8px;border-radius:12px'>LangGraph</span>
-          <span style='background:#0e3a1a;color:#7ec87e;padding:3px 8px;border-radius:12px'>FastAPI</span>
-          <span style='background:#3a0e2d;color:#c87ebc;padding:3px 8px;border-radius:12px'>Pydantic</span>
-          <span style='background:#1a1a1a;color:#aaa;padding:3px 8px;border-radius:12px'>FHIR R4</span>
-        </div>
-        """,
+        "<div style='font-size:0.8rem;display:flex;flex-wrap:wrap;gap:5px'>"
+        "<span style='background:#0e3a5c;color:#7ec8e3;padding:3px 8px;border-radius:12px'>GPT-4o-mini</span>"
+        "<span style='background:#2d2d0e;color:#c8c87e;padding:3px 8px;border-radius:12px'>LangGraph</span>"
+        "<span style='background:#0e3a1a;color:#7ec87e;padding:3px 8px;border-radius:12px'>FastAPI</span>"
+        "<span style='background:#3a0e2d;color:#c87ebc;padding:3px 8px;border-radius:12px'>Pydantic</span>"
+        "<span style='background:#1a1a1a;color:#aaa;padding:3px 8px;border-radius:12px'>FHIR R4</span>"
+        "</div>",
         unsafe_allow_html=True,
     )
 
@@ -290,7 +245,7 @@ if not _check_health():
     )
     st.stop()
 
-# ── Title row — native columns, no flex tricks ───────────────────────────────
+# ── Title row ─────────────────────────────────────────────────────────────────
 
 title_col, badge_col = st.columns([9, 2])
 with title_col:
@@ -302,35 +257,57 @@ with title_col:
 with badge_col:
     st.success("🟢 API online", icon=None)
 
-# ── Example picker — labelled so users know what it does ─────────────────────
+# ── "How it works" inline expander — visible without sidebar ─────────────────
+
+with st.expander("ℹ️ How it works — 6-step AI pipeline", expanded=False):
+    hw_col1, hw_col2 = st.columns(2)
+    with hw_col1:
+        st.markdown(
+            "The agent runs a **LangGraph state machine** — each node does one focused task:\n\n"
+            "| Step | What happens |\n|---|---|\n"
+            "| 🔍 Analyse | Detects format, extracts every field + sample value |\n"
+            "| 📐 Propose | Plans which source field maps to which FHIR element |\n"
+            "| 💻 Generate | Writes a Python transform tailored to this payload |\n"
+        )
+    with hw_col2:
+        st.markdown(
+            "| Step | What happens |\n|---|---|\n"
+            "| ▶ Sandbox | Runs the code in isolation — no `eval()`, no network |\n"
+            "| ✅ Validate | Checks the FHIR output against the US Core profile |\n"
+            "| 🔄 Reflect | If it fails, re-reads the error and retries (up to 3×) |\n\n"
+            "**Formats in:** CSV, JSON, HL7v2 pipe-delimited &nbsp;·&nbsp; "
+            "**Output:** FHIR R4 Patient / Observation / Bundle"
+        )
+
+# ── Step-by-step guide & example picker ──────────────────────────────────────
 
 st.markdown(
-    "<div class='picker-label'>"
-    "↓ &nbsp;Pick a sample healthcare dataset — the agent will map it to FHIR R4 in real time"
+    "<div class='step-guide'>"
+    "① Select a sample dataset below &nbsp;·&nbsp; "
+    "② Review the source data in the left panel &nbsp;·&nbsp; "
+    "③ Click <b>▶ Run</b> and watch the agent work in real time"
     "</div>",
     unsafe_allow_html=True,
 )
 
-pick_col, btn_col = st.columns([7, 2])
-with pick_col:
-    example_name = st.selectbox(
-        "Example",
-        options=list(EXAMPLES.keys()),
-        label_visibility="collapsed",
-    )
-with btn_col:
-    run_btn = st.button("▶ Run", type="primary", use_container_width=True)
-
+example_name = st.selectbox(
+    "Select example dataset",
+    options=list(EXAMPLES.keys()),
+    label_visibility="collapsed",
+)
 example = EXAMPLES[example_name]
 st.caption(
     f"💡 **{example['source_format'].upper()}** &nbsp;·&nbsp; "
     f"{example['target_profile'].split('/')[-1]} &nbsp;·&nbsp; "
-    f"{example['hint']}",
+    f"{example['hint']}"
 )
 
-# ── Three bordered panels ─────────────────────────────────────────────────────
+# Full-width Run button — directly under the picker, above panels
+run_btn = st.button("▶  Run agent — map this data to FHIR R4", type="primary", use_container_width=True)
 
-src_col, out_col, trace_col = st.columns(3)
+# ── Three panels: source [3] | FHIR output [4] | agent steps [3] ─────────────
+
+src_col, out_col, trace_col = st.columns([3, 4, 3])
 payload_val = example["payload"]
 
 with src_col:
@@ -339,14 +316,14 @@ with src_col:
         if isinstance(payload_val, str):
             raw_display = payload_val.replace("\r", "\n")
             source_text = st.text_area(
-                "hl7", value=raw_display, height=480, label_visibility="collapsed"
+                "hl7", value=raw_display, height=420, label_visibility="collapsed"
             )
             payload_to_send = source_text.replace("\n", "\r")
         else:
             source_json = st.text_area(
                 "json",
                 value=json.dumps(payload_val, indent=2),
-                height=480,
+                height=420,
                 label_visibility="collapsed",
             )
             try:
@@ -362,54 +339,45 @@ trace_placeholder = trace_col.empty()
 
 
 def _humanize_detail(key: str, raw: str) -> str:
-    """Convert raw LangGraph node output into a plain-English one-liner."""
+    """Convert raw LangGraph node output to a plain-English one-liner."""
     if not raw:
         return ""
-    # reflect steps often contain technical error prose — distil to a short summary
+    low = raw.lower()
     if key == "reflect":
-        low = raw.lower()
-        if "success" in low or "valid" in low and "error" not in low:
+        if "success" in low or ("valid" in low and "error" not in low):
             return "Output looks good — no changes needed"
-        if "retry" in low or "re-generat" in low or "re-run" in low:
-            return "Found issues — regenerating transformation code"
+        if "retry" in low or "re-generat" in low:
+            return "Found issues — regenerating the transformation"
         if "error" in low or "fail" in low or "invalid" in low:
             return "Detected validation errors — refining the mapping"
-        return "Reviewing output quality before finishing"
+        return "Reviewing output quality"
     if key == "validate":
-        low = raw.lower()
-        if "pass" in low or "valid" in low and "error" not in low:
-            return "FHIR resource is valid ✓"
         if "offline" in low or "skip" in low or "unavailable" in low:
             return "Validator offline — skipped (structure looks correct)"
         if "error" in low or "fail" in low:
             return "Validation found issues — passing to reflect step"
-        return raw[:80]
+        return "FHIR resource structure is valid ✓"
     if key == "run_sandbox":
-        low = raw.lower()
         if "ok" in low or "success" in low:
-            # extract resourceType if present
-            import re
             m = re.search(r"resourceType[=\s:]+(\w+)", raw, re.IGNORECASE)
             rtype = m.group(1) if m else "resource"
             return f"Code ran cleanly — produced a {rtype}"
         if "error" in low or "exception" in low:
-            return "Code execution error — agent will retry"
+            return "Execution error — agent will retry"
         return raw[:80]
     if key == "analyze":
-        import re
         m = re.search(r"(\d+)\s*field", raw, re.IGNORECASE)
         fmt_m = re.search(r"\b(csv|json|hl7v2|hl7)\b", raw, re.IGNORECASE)
         fields = f"{m.group(1)} fields" if m else "fields"
         fmt = fmt_m.group(1).upper() if fmt_m else ""
-        return f"Detected {fmt + ' — ' if fmt else ''}{fields} found"
+        return f"Detected {(fmt + ' — ') if fmt else ''}{fields} found"
     if key == "generate_code":
-        if "def transform" in raw or "def map" in raw or "generated" in raw.lower():
+        if "def transform" in raw or "def map" in raw or "generated" in low:
             return "Python mapping function written"
         return raw[:80]
     if key == "propose_mapping":
-        low = raw.lower()
-        ext_m = __import__("re").search(r"(\d+)\s*extension", low)
-        map_m = __import__("re").search(r"(\d+)\s*(direct|field|mapping)", low)
+        ext_m = re.search(r"(\d+)\s*extension", low)
+        map_m = re.search(r"(\d+)\s*(direct|field|mapping)", low)
         parts = []
         if map_m:
             parts.append(f"{map_m.group(1)} direct mappings")
@@ -422,15 +390,19 @@ def _humanize_detail(key: str, raw: str) -> str:
 def _render_out_idle() -> None:
     with out_placeholder.container():
         with st.container(border=True):
-            st.markdown("### 🏥 FHIR output")
-            st.caption("Click ▶ Run to map this data")
+            st.markdown("### 🏥 FHIR R4 output")
+            st.markdown(
+                "<div style='color:#555;font-size:0.88rem;padding:16px 0 8px 0'>"
+                "FHIR resource will appear here after you click ▶ Run</div>",
+                unsafe_allow_html=True,
+            )
 
 
 def _render_out_running() -> None:
     with out_placeholder.container():
         with st.container(border=True):
-            st.markdown("### 🏥 FHIR output")
-            st.info("Agent is mapping — FHIR resource appears here when done", icon="⏳")
+            st.markdown("### 🏥 FHIR R4 output")
+            st.info("Agent is running — FHIR resource will appear here when done", icon="⏳")
 
 
 def _render_out_result(result: dict, error: str | None) -> None:
@@ -442,54 +414,45 @@ def _render_out_result(result: dict, error: str | None) -> None:
 
     with out_placeholder.container():
         with st.container(border=True):
-            st.markdown("### 🏥 FHIR output")
+            st.markdown("### 🏥 FHIR R4 output")
 
-            # ── Prominent success / failure banner ────────────────────────────
+            # Prominent success / failure banner
             if success:
-                conformance = "Profile-conformant ✅" if is_conformant else "Structure valid · validator offline 🟡"
+                conf_label = "Profile-conformant ✅" if is_conformant else "Structure valid · validator offline 🟡"
                 st.markdown(
                     f"<div style='background:#0e3a1a;border:1px solid #2d7a2d;border-radius:6px;"
                     f"padding:8px 14px;margin-bottom:8px'>"
                     f"<span style='color:#5dbb5d;font-weight:700;font-size:1.0rem'>✅ Transformation successful</span>"
                     f"<span style='color:#888;font-size:0.8rem;margin-left:12px'>"
-                    f"{rtype} · {conformance} · {iterations} iteration(s)</span>"
-                    f"</div>",
+                    f"{rtype} · {conf_label} · {iterations} iteration(s)</span></div>",
                     unsafe_allow_html=True,
                 )
             elif error:
+                first_line = error.split("\n")[0][:180]
                 st.markdown(
                     f"<div style='background:#3a0e0e;border:1px solid #7a2d2d;border-radius:6px;"
                     f"padding:8px 14px;margin-bottom:8px'>"
                     f"<span style='color:#e07070;font-weight:700;font-size:1.0rem'>❌ Transformation failed</span>"
-                    f"<span style='color:#888;font-size:0.8rem;margin-left:12px'>{iterations} iteration(s)</span>"
-                    f"</div>",
+                    f"<span style='color:#888;font-size:0.8rem;margin-left:12px'>{iterations} attempt(s)</span></div>",
                     unsafe_allow_html=True,
                 )
 
-            # ── Scrollable FHIR JSON output ───────────────────────────────────
             if fhir_resource:
                 json_str = json.dumps(fhir_resource, indent=2)
-                st.markdown(
-                    f"<div style='max-height:420px;overflow-y:auto;border:1px solid #2a2a2a;"
-                    f"border-radius:6px;padding:10px;background:#0e0e0e;"
-                    f"font-family:monospace;font-size:0.78rem;line-height:1.5;"
-                    f"white-space:pre;color:#d4d4d4'>{json_str}</div>",
-                    unsafe_allow_html=True,
-                )
+                # st.code gives syntax highlighting + built-in copy button
+                st.code(json_str, language="json")
             elif error:
-                friendly = error
-                # strip technical stack traces — show only first sentence
                 first_line = error.split("\n")[0][:200]
-                st.error(f"Agent could not produce a valid FHIR resource after {iterations} attempt(s).\n\n**Reason:** {first_line}")
+                st.error(
+                    f"Could not produce a valid FHIR resource after {iterations} attempt(s).\n\n"
+                    f"**Reason:** {first_line}"
+                )
             else:
                 st.warning("No resource produced.")
 
 
 def _build_pipeline_html(history: list[str], running: bool, elapsed: int) -> str:
-    """Build the pipeline roadmap as HTML — shown live while agent runs."""
-
-    # Work out which pipeline keys are done + what detail they produced
-    completed: dict[str, str] = {}  # key → result detail string
+    completed: dict[str, str] = {}
     for step in history:
         parts  = step.split(":", 1)
         node   = parts[0].strip()
@@ -498,7 +461,6 @@ def _build_pipeline_html(history: list[str], running: bool, elapsed: int) -> str
             if node.startswith(key) and key not in completed:
                 completed[key] = detail
 
-    # First incomplete step = currently running
     current_key = None
     if running:
         for key, *_ in PIPELINE:
@@ -515,7 +477,7 @@ def _build_pipeline_html(history: list[str], running: bool, elapsed: int) -> str
     if not history and not running:
         html += (
             "<div style='color:#555;font-size:0.85rem;padding:8px 0'>"
-            "Reasoning trace will appear here — click ▶ Run to start"
+            "Live reasoning trace will appear here step-by-step while the agent runs"
             "</div>"
         )
         return html
@@ -523,43 +485,33 @@ def _build_pipeline_html(history: list[str], running: bool, elapsed: int) -> str
     rows = []
     for key, icon, label, desc in PIPELINE:
         if key in completed:
-            raw_d = completed[key] or desc
-            d = _humanize_detail(key, raw_d)
-            if len(d) > 90:
-                d = d[:87] + "…"
+            d = _humanize_detail(key, completed[key] or desc)
+            d = d[:90] + "…" if len(d) > 90 else d
             rows.append(
-                f"<div class='ps done'>"
-                f"<span>🟢</span>"
-                f"<div><div><b>{label}</b></div>"
-                f"<div class='ps-detail'>{d}</div>"
-                f"</div></div>"
+                f"<div class='ps done'><span>🟢</span>"
+                f"<div><div><b>{label}</b></div><div class='ps-detail'>{d}</div></div></div>"
             )
         elif key == current_key:
             rows.append(
-                f"<div class='ps running'>"
-                f"<span class='pulse'>⚙️</span>"
-                f"<div><div><b>{label}</b></div>"
-                f"<div class='ps-detail'>{desc}…</div>"
-                f"</div></div>"
+                f"<div class='ps running'><span class='pulse'>⚙️</span>"
+                f"<div><div><b>{label}</b></div><div class='ps-detail'>{desc}…</div></div></div>"
             )
         else:
             rows.append(
-                f"<div class='ps waiting'>"
-                f"<span>{icon}</span>"
-                f"<div><div><b>{label}</b></div>"
-                f"<div class='ps-detail'>{desc}</div>"
-                f"</div></div>"
+                f"<div class='ps waiting'><span>{icon}</span>"
+                f"<div><div><b>{label}</b></div><div class='ps-detail'>{desc}</div></div></div>"
             )
-
     html += "\n".join(rows)
     return html
 
 
 def _render_trace(history: list[str], running: bool = False, elapsed: int = 0) -> None:
-    html = _build_pipeline_html(history, running, elapsed)
     with trace_placeholder.container():
         with st.container(border=True):
-            st.markdown(html, unsafe_allow_html=True)
+            st.markdown(
+                _build_pipeline_html(history, running, elapsed),
+                unsafe_allow_html=True,
+            )
 
 
 # ── API helpers ───────────────────────────────────────────────────────────────
@@ -577,15 +529,14 @@ def _submit_job(source_format: str, payload, target_profile: str) -> str:
     return r.json()["job_id"]
 
 
-# ── Initial idle render ───────────────────────────────────────────────────────
+# ── Initial idle state ────────────────────────────────────────────────────────
 
 _render_out_idle()
 _render_trace([], running=False)
 
-# ── Run — live pipeline updates ───────────────────────────────────────────────
+# ── Run loop ──────────────────────────────────────────────────────────────────
 
 if run_btn and payload_to_send is not None:
-
     try:
         job_id = _submit_job(
             example["source_format"], payload_to_send, example["target_profile"]
@@ -613,13 +564,11 @@ if run_btn and payload_to_send is not None:
 
         partial_history: list[str] = (data.get("result") or {}).get("history", [])
         is_done = data["status"] in ("completed", "failed")
-
         _render_trace(partial_history, running=not is_done, elapsed=elapsed)
 
         if is_done:
             result_data = data
             break
-
         time.sleep(2)
 
     if result_data is None:
